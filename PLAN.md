@@ -54,6 +54,7 @@ mathscript/
 3. **Answers never go to the student's browser.** The API strips answers before sending problems to students and checks every answer on the server.
 4. **Two structures describe skills.** The **tree** (Domain → Cluster → Standard → Skill) is for display. The **prerequisite graph**, which skill must be mastered before which, drives adaptivity.
 5. **The mastery logic is pure functions with config constants.** It is easy to unit-test and to tune without touching the DB.
+6. **Schools bring students in.** In v1 only teachers create students; parents link through a teacher's invite. Consent for children's data comes from the school (COPPA school-authorization / FERPA school official), so there is no parent-consent flow to build. See section 7.
 
 ---
 
@@ -62,12 +63,16 @@ mathscript/
 ```
 users              id, email (unique), password_hash, role [teacher|parent|admin], display_name, created_at
 sessions           id, user_id?, student_id?, expires_at, created_at
-classes            id, name, grade_level, class_code (unique, 6 chars), created_at, archived_at
+classes            id, name, grade_level, class_code (unique, 6 chars), timezone (IANA, e.g. "America/Chicago"),
+                   created_at, archived_at
 class_teachers     class_id, user_id                       (lets a class have co-teachers later)
 students           id, first_name, last_initial, grade_level, created_at
-enrollments        class_id, student_id, student_code      UNIQUE(class_id, student_code)
+enrollments        class_id, student_id, student_code, enrolled_at, ended_at?
+                   UNIQUE(class_id, student_code) among active enrollments (ended_at IS NULL)
 parent_students    parent_user_id, student_id              (many-to-many)
 parent_invites     id, student_id, code (unique), created_by, expires_at, redeemed_by?, redeemed_at?
+transfer_codes     id, student_id, code (unique), created_by, expires_at, redeemed_by?, redeemed_at?
+                   (moves a student, with their history, to another teacher's class)
 
 standards          id, code ("3.OA.A.1"), grade, domain, cluster, description
 skills             id, slug ("add-within-10"), standard_id, name, grade, sort_order, generator_key, status [active|pending]
@@ -78,11 +83,15 @@ student_skill_state  student_id, skill_id, status [not_started|learning|mastered
                      mastery_score (0..1), attempts, correct, wrong_streak,
                      last_practiced_at, mastered_at, next_review_at, review_interval_days, lesson_viewed_at
 worksheets         id, mode [interactive|paper], source [skill|adaptive|placement], seed,
-                   student_id, class_id?, created_by_user_id?, status [assigned|in_progress|completed], created_at, completed_at
+                   student_id, class_id?, created_by_user_id?, created_by_role [teacher|parent|student],
+                   batch_id? (groups the per-student worksheets of one class assignment, for batch printing),
+                   short_code (unique, printed on paper worksheets), due_at?,
+                   status [assigned|in_progress|completed|cancelled], created_at, completed_at
 worksheet_items    id, worksheet_id, position, skill_id, generator_key, generator_version,
                    seed, difficulty, is_review, problem_json (snapshot incl. answer)
 attempts           id, worksheet_item_id, student_id, skill_id, response_json, is_correct,
-                   time_ms, source [interactive|paper], created_at
+                   time_ms, source [interactive|paper], counts_for_flags (false for parent-graded paper work),
+                   recorded_by_user_id?, created_at
 flags              id, student_id, skill_id, reason, status [open|acknowledged|resolved],
                    note?, created_at, resolved_by_user_id?, resolved_at
 ```
@@ -101,7 +110,12 @@ All numbers live in one config file (`packages/shared/src/mastery-config.ts`) so
 - **Struggle detection:**
   - 3 wrong in a row on a skill → show that skill's lesson and record `lesson_viewed_at`.
   - After the lesson has been shown, 3 more wrong out of the next 5 attempts, **or** accuracy under 50% across the last 10 attempts spread over at least 2 days → **open a flag** for the teacher. Only one open flag per student and skill.
+  - Only attempts with `counts_for_flags = true` are considered. Paper work that a parent assigned and graded at home updates mastery but never raises a flag.
 - **Frontier skills.** Not mastered, and every prerequisite mastered. These are the student's estimated level.
+  - A prerequisite that is `pending` (no generator yet) or inactive counts as satisfied, so a missing generator never blocks the skills after it.
+- **New students.** A student with no completed placement worksheet takes placement (T6.8) the first time they press "Practice". Adaptive worksheets are built only after placement. Teacher-assigned skill worksheets work at any time.
+- **History follows the student.** Skill state belongs to the student, not to an enrollment, so it carries across classes and school years.
+- **Days and weeks** ("due", "this week", "7 days without practice") are computed in the class's timezone.
 - **Adaptive worksheet mix** (default 10 problems):
   - 70% frontier skills, at most 3 different skills, lowest grade and sort order first
   - 20% reviews that are due
@@ -155,8 +169,8 @@ graph TD
 |---|---|---|
 | **M1 Skeleton** | Repo, CI, DB, hello world | P0 |
 | **M2 Accounts** | Teachers create classes, students log in, parents link | P1 (users/roster), P2, P3 |
-| **M3 First playable** | A teacher assigns a skill worksheet, a student completes it | P4 (5 skills), P5 + 5 generators, P7.1, P7.3–P7.7, P8 |
-| **M4 Adaptive** | Mastery tracking, adaptive worksheets, spaced review | P6, P7.2, P7.8 |
+| **M3 First playable** | A teacher assigns a skill worksheet, a student completes it | P4 (5 skills), P5 + 5 generators, T6.1–T6.5 (needed to record attempts), T7.1, T7.3a, T7.4–T7.7, P8 (except the adaptive "Practice" button) |
+| **M4 Adaptive** | Placement, mastery-driven adaptive worksheets, spaced review | T6.6–T6.8, T7.2, T7.3b, T7.8 |
 | **M5 Paper** | Printable worksheets, answer keys, paper score entry | P9 |
 | **M6 Intervention** | Lessons, flags, teacher inbox | P10 |
 | **M7 Reporting** | Student, class, and parent reports | P11 |
@@ -249,10 +263,10 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 
 **T1.2 Classes, students, and enrollments** ⭐
 - Depends on: T1.1
-- Do: create `classes`, `class_teachers`, `students`, and `enrollments`, with these constraints:
+- Do: create `classes` (including `timezone`), `class_teachers`, `students`, and `enrollments` (with `enrolled_at` and `ended_at`), with these constraints:
   - `UNIQUE(class_code)`
-  - `UNIQUE(class_id, student_code)`
-- Done when: tests cover both unique constraints and cascade rules (archiving a class does not delete students).
+  - `UNIQUE(class_id, student_code)` among active enrollments (a partial unique index where `ended_at IS NULL`)
+- Done when: tests cover both unique constraints and cascade rules (archiving a class or ending an enrollment does not delete students or their history).
 
 **T1.3 Parent links and invites**
 - Depends on: T1.2
@@ -276,7 +290,7 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 
 **T1.7 Worksheets, items, and attempts** ⭐
 - Depends on: T1.2, T1.4
-- Do: create the three tables, with an index on `attempts(student_id, skill_id, created_at)` for the struggle queries.
+- Do: create the three tables, including `worksheets.batch_id`, `short_code` (unique), `due_at`, `created_by_role`, and `attempts.counts_for_flags`, with an index on `attempts(student_id, skill_id, created_at)` for the struggle queries.
 - Done when: the migration applies and a test inserts a worksheet with items and attempts.
 
 **T1.8 Flags**
@@ -292,6 +306,20 @@ Each task adds Prisma models, a migration, and a small integration test proving 
   - the parent linked to 2 of those students
 - Done when: `pnpm db:reset && pnpm db:seed` works and the README lists the dev logins.
 
+**T1.10 Transfer codes**
+- Depends on: T1.2
+- Do: create `transfer_codes` (same shape as `parent_invites`).
+- Done when: the migration applies and a test shows a code can be redeemed only once.
+
+**T1.11 Privacy and compliance decisions** (non-developer, moved forward from P12)
+- Depends on: none. **Must finish before P2 starts**, because it shapes accounts and data.
+- Do: with the stakeholders, confirm the school-consent model (section 7, decision 1), and decide:
+  - what data is kept and for how long (attempts, ended enrollments, archived classes, inactive accounts)
+  - how a school or parent requests deletion, and what deletion removes
+  - the wording of the teacher sign-up terms (the teacher confirms they have school authorization)
+  - COPPA covers children under 13. Grades 6–8 include some 13–14 year olds; confirm one policy covers everyone.
+- Done when: the decisions are recorded in `docs/privacy.md`. T12.10 implements them.
+
 ---
 
 ### Phase 2: Authentication
@@ -306,7 +334,8 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 - Do:
   - add a `sessions` table
   - a Fastify plugin that reads a signed httpOnly cookie (`Secure` in production, `SameSite=Lax`, 7-day expiry for adults, 1 day for students) and decorates `request.auth` as `{ kind: 'user', user } | { kind: 'student', student, classId } | null`
-- Done when: tests cover a valid session, an expired session, and a tampered cookie.
+  - CSRF protection from day one: reject state-changing requests (POST/PUT/PATCH/DELETE) whose `Origin` header doesn't match the app's origin
+- Done when: tests cover a valid session, an expired session, a tampered cookie, and a cross-origin POST being rejected.
 
 **T2.3 Teacher and parent registration**
 - Depends on: T2.1, T2.2
@@ -336,7 +365,7 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 - Depends on: T2.4, T2.5, T1.3
 - Do: in `apps/api/src/auth/permissions.ts`:
   - `requireRole(...roles)`
-  - `canAccessStudent(auth, studentId)`: allowed for a teacher of any class the student is enrolled in, a linked parent, or the student themself
+  - `canAccessStudent(auth, studentId)`: allowed for a teacher of any class the student is **currently** enrolled in (`ended_at IS NULL`), a linked parent, or the student themself. A current teacher sees the student's whole history, from earlier classes too; a former teacher loses access when the enrollment ends.
   - `canManageClass(auth, classId)`
   - Fastify `preHandler` wrappers for the above
 - Done when: a table-driven test covers every role × relationship combination, including "teacher of a different class" and "parent of a different child".
@@ -366,6 +395,11 @@ Each task adds Prisma models, a migration, and a small integration test proving 
   - remembers the class code on the device (localStorage, wrapped in try/catch)
 - Done when: a seeded student can log in on a tablet-sized viewport.
 
+**T2.11 Admin bootstrap**
+- Depends on: T2.1, T1.1
+- Do: a `pnpm admin:create --email` CLI script that creates an `admin` user. Admin is an internal support role only: there is no sign-up path for it and no school/district features in v1. Admins pass every `canAccessStudent` / `canManageClass` check, and every admin read is logged.
+- Done when: the script works and the T2.6 permission table includes the admin role.
+
 ---
 
 ### Phase 3: Rosters and accounts
@@ -380,7 +414,7 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 **T3.2 API: manage students in a class**
 - Depends on: T3.1
 - Do:
-  - add, edit, and remove (unenroll) students
+  - add, edit, and remove students. Removing ends the enrollment (sets `ended_at`); it never deletes the student or their history.
   - auto-generate a 4-digit student code unique within the class, or let the teacher choose one
   - store first name and last initial only (data minimization)
 - Done when: tests cover a duplicate code and a teacher from another class getting 403.
@@ -425,6 +459,20 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 - Depends on: T3.5, T3.8
 - Do: a card for each linked child. Progress details come in P11.
 - Done when: a parent with two children sees two cards.
+
+**T3.10 Moving students between classes and years**
+- Depends on: T3.2, T1.10
+- Do:
+  - **Within one teacher:** "Move to class…" ends the old enrollment and creates a new one in another of the teacher's classes.
+  - **To another teacher:** the current teacher creates a transfer code (8 characters, 14-day expiry, single use). The new teacher redeems it to enroll the existing student in their class; the old enrollment ends.
+  - **New school year:** "Start a new year from this class" creates a new class (new class code, grade + 1) with the same students enrolled, and archives the old class.
+  - In every case the student keeps their skill state, attempts, and parent links.
+- Done when: tests show history and parent links survive all three moves, and the old teacher gets 403 afterwards.
+
+**T3.11 Regenerate login codes**
+- Depends on: T3.2
+- Do: a teacher can regenerate the class code, or one student's code, in one click (for example if a code card was lost). Existing student sessions for that class end.
+- Done when: the old code fails and the new one works.
 
 ---
 
@@ -476,8 +524,11 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 - **C4** Grade 3
 - **C5** Grade 4
 - **C6** Grade 5
+- **C7** Grade 6: Ratios & Proportional Relationships, The Number System (negatives, division of fractions), Expressions & Equations, Geometry, Statistics & Probability
+- **C8** Grade 7
+- **C9** Grade 8 (includes the Functions domain)
 
-Grades 6–8 are a later phase if they are in scope.
+Grades 6–8 are in scope for v1 (decided 2026-12-02). They need the extra answer types in T5.3b, the visuals T5.11 i–l, and generators G21–G34.
 
 Done when, for each: the validator passes, and every skill either names a generator or is marked `status: pending`. **For M3, author only 5 skills from C1 first.**
 
@@ -519,8 +570,19 @@ Done when, for each: the validator passes, and every skill either names a genera
   - comparison (`<`, `>`, `=`)
   - ordered list of numbers
 
-  Normalize the input first: trim whitespace, strip commas ("1,000"), and parse "3/4".
+  Normalize the input first: trim whitespace, strip commas ("1,000"), parse "3/4", and accept negative numbers (including a typographic minus "−").
 - Done when: there is a table-driven test with at least 40 cases.
+
+**T5.3b Answer types for grades 6–8** ⭐
+- Depends on: T5.3
+- Do: add these answer types to `checkAnswer`:
+  - mixed number ("2 1/3")
+  - ratio ("3:4", with an option to require simplest form)
+  - percent ("45%" or "45")
+  - coordinate pair ("(−2, 5)")
+  - algebraic expression or equation solution: check **equivalence**, not text. Parse the response, then evaluate it and the stored answer at several random values of each variable ("2(x+3)" matches "2x+6"). Reject anything that doesn't parse, with a friendly message.
+  - inequality ("x > 4", "4 < x")
+- Done when: there is a table-driven test with at least 40 more cases, including equivalent but differently written expressions.
 
 **T5.4 Prompt parts and visual specs**
 - Depends on: T5.2
@@ -571,6 +633,10 @@ Done when, for each: the validator passes, and every skill either names a genera
 - f) Coins
 - g) Arrays (rows × columns of dots)
 - h) Rectangle with labeled sides (area/perimeter)
+- i) Coordinate plane (points, lines, all four quadrants)
+- j) Angles and protractor (also needed for grade 4 measurement)
+- k) Data displays: dot plot, histogram, box plot
+- l) Shapes with labeled dimensions: triangles, circles, prisms and cylinders (area, volume, surface area)
 
 Done when: each is an SVG component with props matching its T5.4 spec, readable in light and print modes.
 
@@ -600,6 +666,20 @@ Done when: each is an SVG component with props matching its T5.4 spec, readable 
 - **G18** Decimals: read/write, compare, add
 - **G19** Area and perimeter (T5.11h)
 - **G20** One-step word problems (T5.9) for each operation
+- **G21** Ratios and unit rates
+- **G22** Percent of a number, percent change
+- **G23** Integer operations (add, subtract, multiply, divide negatives)
+- **G24** Dividing fractions; operations with mixed numbers
+- **G25** Evaluate expressions; order of operations; exponents
+- **G26** Equivalent expressions (distribute, combine like terms; needs T5.3b)
+- **G27** One-step and two-step equations
+- **G28** Inequalities
+- **G29** Coordinate plane (T5.11i)
+- **G30** Statistics: mean, median, mode, range; reading data displays (T5.11k)
+- **G31** Area of triangles and circles; volume and surface area (T5.11l)
+- **G32** Angles (T5.11j)
+- **G33** Linear functions: slope, tables, graphs
+- **G34** Pythagorean theorem; square roots
 
 ---
 
@@ -624,8 +704,8 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 **T6.4 Struggle detection** ⭐
 - Depends on: T6.2
-- Do: `detectStruggle(state, recentAttempts, now)` returns `{ showLesson: boolean, raiseFlag: boolean, reason?: string }`, following section 3.
-- Done when: tests cover each trigger and confirm it doesn't fire twice.
+- Do: `detectStruggle(state, recentAttempts, now)` returns `{ showLesson: boolean, raiseFlag: boolean, reason?: string }`, following section 3. Only attempts with `counts_for_flags` can raise a flag.
+- Done when: tests cover each trigger, confirm it doesn't fire twice, and confirm parent-graded paper attempts never raise a flag.
 
 **T6.5 Attempt recording service** ⭐
 - Depends on: T6.3, T6.4, T1.7, T1.8
@@ -641,20 +721,22 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 **T6.6 Frontier calculation**
 - Depends on: T6.2, T4.3
-- Do: `getFrontierSkills(states, catalog, gradeLevel)` returns skills that are not mastered and whose prerequisites are all mastered, ordered by grade and sort order. If none qualify, it returns the first skills of the student's grade.
-- Done when: unit tests run on a small fixture graph.
+- Do: `getFrontierSkills(states, catalog, gradeLevel)` returns skills that are active, not mastered, and whose prerequisites are all mastered, ordered by grade and sort order. Prerequisites that are `pending` or inactive count as satisfied. If none qualify (everything is mastered), it returns skills from the next grade up.
+- Done when: unit tests run on a small fixture graph, including a chain that passes through a pending skill.
 
 **T6.7 Due-review query**
 - Depends on: T6.3
 - Do: `getDueReviews(db, studentId, now, limit)`, ordered by most overdue first.
 - Done when: an integration test passes.
 
-**T6.8 Placement worksheet** (can be deferred until after M4)
-- Depends on: T6.6, T7.3
+**T6.8 Placement worksheet** ⭐ (part of M4)
+- Depends on: T6.6, T7.3b
 - Do: for a new student, build a 15–20 problem placement worksheet that samples key skills from the grade below through the current grade.
-  - A correct answer on a skill infers mastery of its prerequisites (walk the graph).
-  - Store the source as `placement`.
-- Done when: a new student finishes placement, and their frontier matches the expected fixture.
+  - Sample only skills that have an active generator.
+  - A correct answer on a skill infers mastery of its prerequisites (walk the graph). A wrong answer leaves the skill and the skills after it unmastered.
+  - Write the inferred states to `student_skill_state` in one transaction.
+  - Store the source as `placement`. A student who has completed one never gets another automatically; a teacher can re-run it from the roster.
+- Done when: a new student finishes placement, and their frontier matches the expected fixture for a low, an on-grade, and a high performer.
 
 ---
 
@@ -670,16 +752,25 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 - Do: `buildAdaptiveWorksheet({ states, catalog, now, count, seed })` uses the 70/20/10 mix and fallbacks from section 3, interleaves the items so review problems are not bunched together, and marks `is_review`.
 - Done when: tests cover a new student (all frontier), a student with many due reviews, and a student who has mastered everything.
 
-**T7.3 API: create worksheet**
-- Depends on: T7.1, T7.2, T2.6
-- Do: `POST /api/worksheets`:
-  - **Teacher:** `{ mode, source, skillIds?, count, studentIds | classId }` creates **one worksheet per student**, each with its own seed so neighbours get different problems.
-  - **Student:** `POST /api/me/practice` creates an adaptive interactive worksheet.
-  - Generate the problems and save snapshots in `problem_json`.
-- Done when: integration tests pass for both roles.
+**T7.3a API: create skill worksheets (teacher)** (M3)
+- Depends on: T7.1, T2.6
+- Do: `POST /api/worksheets` with `{ mode, source: 'skill', skillIds, count, difficulty?, dueAt?, studentIds | classId }`:
+  - creates **one worksheet per student**, each with its own seed so neighbours get different problems
+  - one request shares a `batch_id`; every worksheet gets a unique `short_code`
+  - `difficulty` omitted means "auto" (from each student's mastery score once T7.8 lands, otherwise 1)
+  - students who join the class later do **not** receive existing assignments
+  - generate the problems and save snapshots in `problem_json`
+- Done when: integration tests pass, including two students getting different problems.
+
+**T7.3b API: adaptive worksheets and student practice** (M4)
+- Depends on: T7.2, T7.3a, T6.8
+- Do:
+  - teachers can create `source: 'adaptive'` worksheets through the same endpoint
+  - `POST /api/me/practice` (student): if the student has no completed placement, return or create their placement worksheet; otherwise return their in-progress practice worksheet if there is one, or create a new adaptive interactive worksheet
+- Done when: integration tests cover placement-first, resume, and new-worksheet cases.
 
 **T7.4 API: get worksheet (student view)** ⭐
-- Depends on: T7.3
+- Depends on: T7.3a
 - Do: `GET /api/me/worksheets/:id` returns the items with **answers and explanations stripped**, plus any responses already recorded.
 - Done when: a test serializes the response and asserts that no `answer` field exists anywhere in it.
 
@@ -696,8 +787,8 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 - Done when: the summary numbers are verified in tests.
 
 **T7.7 API: assignment lists**
-- Depends on: T7.3
-- Do: `GET /api/me/worksheets` returns a student's assigned and in-progress worksheets, and `GET /api/classes/:id/worksheets` returns the teacher's view with per-student status.
+- Depends on: T7.3a
+- Do: `GET /api/me/worksheets` returns a student's assigned and in-progress worksheets (with due dates), and `GET /api/classes/:id/worksheets` returns the teacher's view with per-student status.
 - Done when: integration tests pass.
 
 **T7.8 Adaptive difficulty**
@@ -706,12 +797,22 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 - Done when: unit tests pass.
 
 **T7.9 Web: teacher "Create worksheet" page**
-- Depends on: T7.3, T4.5
+- Depends on: T7.3a, T4.5
 - Do:
   - choose students or the whole class
-  - choose mode (interactive or paper) and source (pick skills with the skill browser, or adaptive)
-  - choose the count
+  - choose mode (interactive or paper) and source (pick skills with the skill browser, or adaptive once T7.3b lands)
+  - choose the count, the difficulty (1, 2, 3, or Auto), and an optional due date
 - Done when: the teacher assigns a worksheet and students see it.
+
+**T7.10 API and web: cancel an assignment**
+- Depends on: T7.7
+- Do: a teacher can cancel a worksheet or a whole batch (`status = cancelled`). Attempts already recorded are kept and still count for mastery.
+- Done when: a cancelled worksheet disappears from the student's list.
+
+**T7.11 API and web: teacher worksheet review**
+- Depends on: T7.6, T5.10
+- Do: a teacher opens one student's worksheet and sees each problem, the student's answer, the correct answer, and the time taken.
+- Done when: it shows a completed seeded worksheet, and a teacher of another class gets 403.
 
 ---
 
@@ -719,7 +820,7 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 **T8.1 Student home**
 - Depends on: T7.7, T2.10
-- Do: big cards for assigned worksheets, a large "Practice" button that starts an adaptive worksheet, and the student's first name.
+- Do: big cards for assigned worksheets, a large "Practice" button (added in M4; it starts placement first for a new student, otherwise resumes or starts adaptive practice), the student's first name, and a clear "I'm done" logout button for shared classroom devices.
 - Done when: it works on a tablet viewport.
 
 **T8.2 Answer input components**
@@ -754,13 +855,13 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 ### Phase 9: Paper worksheets
 
 **T9.1 Printable worksheet page**
-- Depends on: T5.10, T7.3
+- Depends on: T5.10, T7.3a
 - Do: `/print/worksheets/:id`, a print-CSS layout with:
   - name and date lines
   - a 2-column numbered problem grid with answer space
-  - a short worksheet code in the footer, for entering results later
+  - the worksheet's `short_code` in the footer, for entering results later
 
-  A batch view `/print/batch/:batchId` prints a whole class with page breaks.
+  A batch view `/print/batch/:batchId` prints every worksheet sharing that `batch_id`, with page breaks.
 - Done when: the browser print preview looks clean on Letter and A4.
 
 **T9.2 Answer key page**
@@ -775,8 +876,9 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 **T9.4 Paper results entry**
 - Depends on: T9.2, T6.5
-- Do: a teacher or parent enters the worksheet code (or opens it from a list) and marks each item ✓ or ✗ on one screen. Each mark is recorded through T6.5 with `source = paper`, so paper work feeds mastery too.
-- Done when: entering results updates the skill state.
+- Do: a teacher or parent enters the worksheet code (or opens it from a list) and marks each item ✓ or ✗ on one screen. Each mark is recorded through T6.5 with `source = paper` and `recorded_by_user_id`, so paper work feeds mastery too.
+  - `counts_for_flags` is false on worksheets a parent created, so home practice never raises teacher flags.
+- Done when: entering results updates the skill state, and a test shows parent-graded results never open a flag.
 
 **T9.5 Server-side PDF export** (optional)
 - Depends on: T9.2
@@ -853,7 +955,7 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 **T11.7 Web: teacher dashboard**
 - Depends on: T11.6, T10.5
-- Do: open flags, worksheets due or in progress, "students who haven't practiced in 7 days", and class-wide weakest skills.
+- Do: open flags, worksheets due (by `due_at`) or in progress, "students who haven't practiced in 7 days" (in the class timezone), and class-wide weakest skills.
 - Done when: it shows all four with seeded data.
 
 **T11.8 Web: parent dashboard**
@@ -886,7 +988,7 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 - Depends on: T12.1
 - Do:
   - `@fastify/helmet` headers
-  - an Origin check on state-changing requests (CSRF)
+  - verify the Origin check from T2.2 covers every state-changing route (CSRF)
   - an **automated test that hits every route as every role** and compares the results to an expected permission table
   - confirm no answers leak to student sessions
   - confirm no student PII beyond first name and last initial
@@ -908,35 +1010,65 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 - Done when: `docker compose -f docker-compose.prod.yml up` runs the whole stack.
 
 **T12.6 Staging deploy and backups**
-- Depends on: T12.5
+- Depends on: T12.5, and a hosting decision (section 7, decision 5: choose before this task starts)
 - Do: deploy to the chosen host, manage secrets, and set up nightly Postgres backups and a tested restore.
 - Done when: staging is reachable and one restore drill is documented.
 
-**T12.7 Privacy and compliance review** (non-developer)
-- Depends on: T12.2
-- Do: review COPPA/FERPA obligations, the data retention policy, parent consent for linking, and a data deletion request process with the stakeholders.
-- Done when: the decisions are recorded in `docs/privacy.md`.
+**T12.7** (moved to T1.11: privacy decisions are needed before accounts are built.)
+
+**T12.8 Monitoring and alerting**
+- Depends on: T12.6
+- Do: error tracking for the API and web app (no student names in error reports), an uptime check on `/health`, alerts on 5xx rate and p95 latency, and log retention in line with `docs/privacy.md`.
+- Done when: a deliberately thrown error in staging reaches the error tracker and triggers an alert.
+
+**T12.9 Scheduled jobs**
+- Depends on: T12.5, T1.11
+- Do: a small job runner (a cron container or the host's scheduler) running idempotent scripts: delete expired sessions, invites, and transfer codes, and apply the retention rules from `docs/privacy.md`.
+- Done when: each job has an integration test and runs on a schedule in staging.
+
+**T12.10 Data deletion**
+- Depends on: T1.11, T2.11
+- Do: implement the deletion process from `docs/privacy.md`: delete a student (all attempts, state, worksheets, links), delete an adult account, and delete a class with its students when a school asks. Admin-only, logged, and confirmed by typing the name.
+- Done when: tests show no rows for a deleted student remain in any table.
 
 ---
 
 ## 6. Suggested team flow
 
-- **Weeks 1–2:** P0 and P1. One developer takes P5 (T5.1–T5.6) in parallel, because it has no DB dependency.
+- **Weeks 1–2:** P0 and P1. The stakeholders settle the privacy decisions (T1.11). One developer takes P5 (T5.1–T5.6) in parallel, because it has no DB dependency.
 - **Weeks 3–4:** P2 and P3 (accounts). C1 content and the first 5 G-tasks proceed in parallel.
-- **Weeks 5–6:** P7 skill mode and P8 complete **M3 (first playable)**. Demo it to a teacher for feedback.
-- **Weeks 7–8:** P6 and the adaptive parts of P7 complete **M4**.
-- **Weeks 9–12:** P9, P10, and P11 can be split between developers. The G, C, and L backlogs continue in parallel.
-- **Weeks 13+:** P12, then the remaining content.
+- **Weeks 5–6:** T6.1–T6.5, P7 skill mode, and P8 complete **M3 (first playable)**. Demo it to a teacher for feedback.
+- **Weeks 7–9:** the rest of P6, including placement (T6.8), and the adaptive parts of P7 complete **M4**. Placement adds roughly a week compared with the original plan.
+- **Weeks 10–13:** P9, P10, and P11 can be split between developers. The G, C, and L backlogs continue in parallel.
+- **Weeks 14+:** P12, then the remaining content.
+
+**Scope note:** grades 6–8 roughly add half again to the content, generator, and lesson backlogs (C7–C9, G21–G34, and their L-tasks), plus T5.3b and T5.11 i–l. None of it blocks the milestones, but plan for the backlogs to run well past week 14, or add content contributors.
 
 Good first tasks for brand-new developers: G-tasks (after T5.6), T5.11 visual components, T3.6, and T8.4. Each is self-contained with clear acceptance criteria.
 
 ---
 
-## 7. Open questions for the product owner
+## 7. Product decisions
 
-1. **Grade scope for v1.** K–5 is assumed. Are 6–8 or high school needed?
-2. **Retries.** Can a student retry a wrong item, or is it one attempt per item? One attempt is assumed; mastery math is simpler.
-3. **Co-teachers and schools.** Is there a school or district admin level? The schema supports co-teachers, but no UI is planned yet.
-4. **Student login security.** Codes alone can be guessed in principle. Is it acceptable, or should teachers be able to "open" login windows or use per-student picture passwords?
-5. **Hosting target and budget.** This affects T12.5 and T12.6.
-6. **Parent notifications.** Should parents get email digests or flag notices? Not planned yet.
+Decided with the product owner on 2026-12-02. Change a decision here first, then update the affected tasks.
+
+| # | Question | Decision | Affects |
+|---|---|---|---|
+| 1 | Who can add a child? | **Schools only.** Teachers create students; parents link by teacher invite. Consent comes from the school (COPPA school authorization / FERPA). No homeschool or parent-created children in v1. | Design decision 6, T1.11 |
+| 2 | Grade scope | **K–8.** High school is out of scope. | C7–C9, T5.3b, T5.11 i–l, G21–G34 |
+| 3 | Retries | **One scored attempt per item.** After a wrong answer, show the correct answer and the explanation, then move on. | T7.5, T8.3 |
+| 4 | Student login security | **Codes plus rate limits** (per IP and per class code), and teachers can regenerate codes. No login windows or picture passwords in v1; revisit for K–1 after a pilot. | T2.7, T3.11 |
+| 5 | Hosting | **Decide later.** Keep the deploy host-agnostic (Docker images); choose a host before T12.6. | T12.5, T12.6 |
+| 6 | Parent notifications | **None in v1** (recommended default, not explicitly confirmed). A weekly email digest is the natural first addition. | — |
+| 7 | Starting point for new students | **Placement test, in M4.** New students take placement before adaptive practice. | T6.8, T7.3b, T8.1 |
+| 8 | Does history follow a student? | **Yes.** One student record across classes and years; current teachers see full history; former teachers lose access. | T2.6, T3.10 |
+| 9 | Parent-graded paper work | **Counts for mastery, never raises teacher flags.** | Section 3, T6.4, T9.4 |
+| 10 | Schools, districts, and admins | **No school or district level in v1** (recommended default, not explicitly confirmed). `admin` is an internal support role created by CLI. Co-teacher UI comes after launch. | T2.11 |
+| 11 | Locale | **US English only in v1** (default). US coins and customary units; Letter and A4 printing. | G9, T9.1 |
+| 12 | Time zones | **One timezone per class** (default), used for due dates and "this week". | T1.2, T11.7 |
+
+### Still open
+
+1. **Hosting target and budget:** needed before T12.6.
+2. **Who writes content?** C-tasks and L-tasks need a teacher or curriculum reviewer, more so now that 6–8 is in scope.
+3. **Retention periods:** the actual numbers are decided in T1.11.
