@@ -1,6 +1,7 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { DEFAULT_APP_ORIGIN, buildApp, type BuildAppOptions } from '../../src/app.js';
-import { SESSION_COOKIE } from '../../src/auth/sessions.js';
+import { sign } from '@fastify/cookie';
+import { SESSION_COOKIE, createSession, type SessionOwner } from '../../src/auth/sessions.js';
 import { testDb } from './db.js';
 
 /** Fixed so tests can sign cookies themselves (e.g. to test tampering). */
@@ -67,4 +68,10 @@ export async function registerAndSignIn(
   const cookie = sessionCookie(res);
   if (!cookie) throw new Error('register did not set a session cookie');
   return cookie;
+}
+
+/** A session cookie for an existing user or student, created directly in the database. */
+export async function cookieFor(owner: SessionOwner): Promise<string> {
+  const { token } = await createSession(testDb(), owner);
+  return `${SESSION_COOKIE}=${sign(token, TEST_SESSION_SECRET)}`;
 }
