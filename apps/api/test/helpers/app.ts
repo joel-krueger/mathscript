@@ -7,10 +7,12 @@ import { testDb } from './db.js';
 export const TEST_SESSION_SECRET = 'test-session-secret-at-least-32-characters-long';
 export const TEST_ORIGIN = DEFAULT_APP_ORIGIN;
 
+/** Rate limits are off unless a test passes `rateLimits` (tests log in many times from one IP). */
 export function buildTestApp(opts: Partial<BuildAppOptions> = {}): Promise<FastifyInstance> {
   return buildApp({
     logger: false,
     db: testDb(),
+    rateLimits: false,
     ...opts,
     auth: { sessionSecret: TEST_SESSION_SECRET, ...opts.auth },
   });

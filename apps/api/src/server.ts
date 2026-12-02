@@ -5,6 +5,7 @@ const env = loadEnv();
 
 const app = await buildApp({
   databaseUrl: env.DATABASE_URL,
+  trustProxy: env.TRUST_PROXY,
   auth: {
     sessionSecret: env.SESSION_SECRET,
     allowedOrigins: env.APP_ORIGINS,

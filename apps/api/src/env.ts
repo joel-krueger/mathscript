@@ -27,6 +27,14 @@ const envSchema = z
      * e.g. "https://app.mathscript.example". Required in production.
      */
     APP_ORIGIN: z.string().min(1).optional(),
+    /**
+     * Set when the API runs behind a reverse proxy, so rate limits see client IPs: "true" trusts any
+     * proxy, or list trusted proxy addresses/CIDRs ("10.0.0.0/8,127.0.0.1"). Default: off.
+     */
+    TRUST_PROXY: z
+      .string()
+      .optional()
+      .transform((v) => (!v || v === 'false' ? false : v === 'true' ? true : v)),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;

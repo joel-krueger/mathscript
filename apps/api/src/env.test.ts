@@ -40,6 +40,12 @@ describe('loadEnv: session and origin settings', () => {
     expect(() => loadEnv({ ...base, SESSION_SECRET: 'too-short' })).toThrow('exit');
   });
 
+  it('parses TRUST_PROXY: off by default, true, or a list of addresses', () => {
+    expect(loadEnv(base).TRUST_PROXY).toBe(false);
+    expect(loadEnv({ ...base, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+    expect(loadEnv({ ...base, TRUST_PROXY: '10.0.0.0/8' }).TRUST_PROXY).toBe('10.0.0.0/8');
+  });
+
   it('accepts explicit production settings', () => {
     const env = loadEnv({
       ...base,

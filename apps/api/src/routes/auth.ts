@@ -8,7 +8,9 @@ import {
   type PublicAuth,
 } from '@mathscript/shared';
 import { Prisma } from '../generated/prisma/client.js';
+import { FailureLimiter } from '../auth/failure-limiter.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
+import type { RateLimitSettings } from '../auth/rate-limits.js';
 import type { Auth } from '../auth/types.js';
 import { AppError } from '../errors.js';
 
@@ -41,9 +43,27 @@ const invalidStudentCodes = () =>
 let dummyHash: Promise<string> | undefined;
 const getDummyHash = () => (dummyHash ??= hashPassword('timing-equalizer-not-a-real-password'));
 
-export const authRoutes: FastifyPluginAsync = async (app) => {
+const tooManyAttempts = (seconds: number, message: string) =>
+  new AppError(429, 'TOO_MANY_ATTEMPTS', message, { retryAfterSeconds: seconds });
+
+export interface AuthRoutesOptions {
+  /** Login throttling (T2.7), or false to disable it (most tests). */
+  rateLimits: RateLimitSettings | false;
+}
+
+export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opts) => {
+  const limits = opts.rateLimits;
+  // Per-IP limits, enforced by @fastify/rate-limit (registered in app.ts) via route config.
+  const perIp = (max: number) =>
+    limits ? { config: { rateLimit: { max, timeWindow: '1 minute' } } } : {};
+  const adultIp = perIp(limits ? limits.adultPerIpPerMinute : 0);
+  const studentIp = perIp(limits ? limits.studentPerIpPerMinute : 0);
+  // Failure-only limits per account key.
+  const emailFailures = limits && new FailureLimiter(limits.adultFailuresPerEmail);
+  const classCodeFailures = limits && new FailureLimiter(limits.studentFailuresPerClassCode);
+
   // T2.3: teacher and parent sign-up. Admins are created only with the admin:create CLI (T2.11).
-  app.post('/auth/register', async (request, reply): Promise<AuthResponse> => {
+  app.post('/auth/register', adultIp, async (request, reply): Promise<AuthResponse> => {
     const input = registerSchema.parse(request.body);
     const passwordHash = await hashPassword(input.password);
     const terms =
@@ -79,14 +99,21 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // T2.4: the same error for an unknown email and a wrong password.
-  app.post('/auth/login', async (request, reply): Promise<AuthResponse> => {
+  app.post('/auth/login', adultIp, async (request, reply): Promise<AuthResponse> => {
     const input = loginSchema.parse(request.body);
+    const locked = emailFailures ? emailFailures.lockedForSeconds(input.email) : 0;
+    if (locked) {
+      throw tooManyAttempts(locked, 'Too many failed sign-ins. Please wait a few minutes.');
+    }
     const user = await app.db.user.findUnique({
       where: { email: input.email },
       select: { id: true, passwordHash: true },
     });
     const ok = await verifyPassword(user?.passwordHash ?? (await getDummyHash()), input.password);
-    if (!user || !ok) throw invalidCredentials();
+    if (!user || !ok) {
+      if (emailFailures) emailFailures.recordFailure(input.email);
+      throw invalidCredentials();
+    }
 
     await reply.signIn({ userId: user.id });
     return { auth: await currentAuth(user.id) };
@@ -104,8 +131,15 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
   // T2.5: class code + student code. The same error for an unknown class, an archived class,
   // and a wrong student code, so the response doesn't confirm which class codes exist.
-  app.post('/auth/student-login', async (request, reply): Promise<AuthResponse> => {
+  app.post('/auth/student-login', studentIp, async (request, reply): Promise<AuthResponse> => {
     const input = studentLoginSchema.parse(request.body);
+    const locked = classCodeFailures ? classCodeFailures.lockedForSeconds(input.classCode) : 0;
+    if (locked) {
+      throw tooManyAttempts(
+        locked,
+        'Too many wrong codes for this class. Ask your teacher, or try again in a few minutes.',
+      );
+    }
     const enrollment = await app.db.enrollment.findFirst({
       where: {
         studentCode: input.studentCode,
@@ -119,7 +153,10 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         student: { select: { id: true, firstName: true, lastInitial: true, gradeLevel: true } },
       },
     });
-    if (!enrollment) throw invalidStudentCodes();
+    if (!enrollment) {
+      if (classCodeFailures) classCodeFailures.recordFailure(input.classCode);
+      throw invalidStudentCodes();
+    }
 
     await reply.signIn({ studentId: enrollment.studentId, classId: enrollment.classId });
     return {
