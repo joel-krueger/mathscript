@@ -51,5 +51,84 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  classesTaught ClassTeacher[]
+
   @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Classes and students (T1.2)
+//
+// Grade levels are integers: 0 = kindergarten, 1-8 = grades 1-8.
+// ---------------------------------------------------------------------------
+
+/// A teacher's class. Archived classes keep their students and history.
+/// CHECK: class_code is 6 characters from the unambiguous alphabet (no 0/O/1/I/L), uppercase
+///        (classes_class_code_format); grade_level 0-8; name and timezone not blank.
+model Class {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  name       String
+  gradeLevel Int       @map("grade_level") @db.SmallInt
+  classCode  String    @unique @map("class_code")
+  /// IANA timezone name (e.g. "America/Chicago"); validated by the app. Used for due dates and "this week".
+  timezone   String
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  teachers    ClassTeacher[]
+  enrollments Enrollment[]
+
+  @@map("classes")
+}
+
+/// Teachers of a class. A class can have several (co-teachers, later).
+model ClassTeacher {
+  classId   String   @map("class_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([classId, userId])
+  @@index([userId])
+  @@map("class_teachers")
+}
+
+/// A child. Data minimization: first name and last initial only.
+/// The record persists across classes and years; deleting it (T12.10) deletes all of the child's data.
+/// CHECK: last_initial is one character; first_name not blank; grade_level 0-8.
+model Student {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  firstName   String   @map("first_name")
+  lastInitial String   @map("last_initial")
+  gradeLevel  Int      @map("grade_level") @db.SmallInt
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  enrollments Enrollment[]
+
+  @@map("students")
+}
+
+/// A student's membership in a class. Removing a student from a class ends the enrollment
+/// (sets ended_at); the row and the student's history are kept.
+/// Active enrollments (ended_at IS NULL) must have unique student codes within the class, and a
+/// student can be actively enrolled in a class only once.
+/// CHECK: student_code is 4 digits; ended_at is not before enrolled_at.
+model Enrollment {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  classId     String    @map("class_id") @db.Uuid
+  studentId   String    @map("student_id") @db.Uuid
+  studentCode String    @map("student_code")
+  enrolledAt  DateTime  @default(now()) @map("enrolled_at") @db.Timestamptz(3)
+  endedAt     DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  // Restrict: a class with enrollment history can't be deleted by accident.
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Restrict)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, studentCode], map: "enrollments_active_class_student_code_key", where: raw("ended_at IS NULL"))
+  @@unique([classId, studentId], map: "enrollments_active_class_student_key", where: raw("ended_at IS NULL"))
+  @@index([studentId])
+  @@map("enrollments")
 }
