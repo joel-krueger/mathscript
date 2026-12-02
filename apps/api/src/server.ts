@@ -5,6 +5,11 @@ const env = loadEnv();
 
 const app = await buildApp({
   databaseUrl: env.DATABASE_URL,
+  auth: {
+    sessionSecret: env.SESSION_SECRET,
+    allowedOrigins: env.APP_ORIGINS,
+    secureCookies: env.NODE_ENV === 'production',
+  },
   logger:
     env.NODE_ENV === 'development'
       ? { level: env.LOG_LEVEL, transport: { target: 'pino-pretty' } }

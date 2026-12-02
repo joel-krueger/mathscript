@@ -43,13 +43,16 @@ enum UserRole {
 /// Adult accounts: teachers, parents, and internal admins.
 /// CHECK: email is stored lowercased (users_email_lowercase).
 model User {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  role         UserRole
-  displayName  String   @map("display_name")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id              String    @id @default(uuid(7)) @db.Uuid
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  role            UserRole
+  displayName     String    @map("display_name")
+  /// Version of the sign-up terms the user accepted (teachers: TEACHER_TERMS in packages/shared).
+  termsVersion    String?   @map("terms_version")
+  termsAcceptedAt DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   classesTaught         ClassTeacher[]
   children              ParentStudent[]
@@ -60,8 +63,33 @@ model User {
   worksheetsCreated     Worksheet[]
   attemptsRecorded      Attempt[]
   flagsResolved         Flag[]
+  sessions              Session[]
 
   @@map("users")
+}
+
+/// A login session (T2.2). The cookie holds a random token; only its SHA-256 hash is stored, so a
+/// leaked database can't be replayed as live sessions. A session belongs to exactly one adult
+/// (user_id) or one student (student_id + the class they logged in to).
+/// CHECK: exactly one of user_id / student_id; class_id is set exactly for student sessions.
+model Session {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  userId    String?  @map("user_id") @db.Uuid
+  studentId String?  @map("student_id") @db.Uuid
+  classId   String?  @map("class_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  student Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class   Class?   @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([studentId])
+  @@index([classId])
+  @@index([expiresAt])
+  @@map("sessions")
 }
 
 // ---------------------------------------------------------------------------
@@ -86,6 +114,7 @@ model Class {
   teachers    ClassTeacher[]
   enrollments Enrollment[]
   worksheets  Worksheet[]
+  sessions    Session[]
 
   @@map("classes")
 }
@@ -122,6 +151,7 @@ model Student {
   worksheets    Worksheet[]
   attempts      Attempt[]
   flags         Flag[]
+  sessions      Session[]
 
   @@map("students")
 }

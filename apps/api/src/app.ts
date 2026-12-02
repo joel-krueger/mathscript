@@ -1,8 +1,12 @@
+import { randomBytes } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { PrismaClient } from './db.js';
+import { csrfPlugin } from './plugins/csrf.js';
 import { dbPlugin } from './plugins/db.js';
+import { sessionPlugin } from './plugins/session.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { genReqId, requestIdPlugin } from './plugins/request-id.js';
+import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 
 export interface BuildAppOptions {
@@ -12,7 +16,23 @@ export interface BuildAppOptions {
   databaseUrl?: string;
   /** An existing Prisma client to use as `app.db` instead (not disconnected on close). */
   db?: PrismaClient;
+  /**
+   * Session and CSRF settings. The server passes values from the environment; tests can omit
+   * them and get a random per-process secret, the dev web origin, and non-Secure cookies.
+   */
+  auth?: Partial<AuthOptions>;
 }
+
+export interface AuthOptions {
+  sessionSecret: string;
+  /** Browser origins allowed to make state-changing requests (CSRF check). */
+  allowedOrigins: string[];
+  /** Set `Secure` on the session cookie (production, HTTPS). */
+  secureCookies: boolean;
+}
+
+/** Default origin for development and tests: the Vite dev server. */
+export const DEFAULT_APP_ORIGIN = 'http://localhost:5173';
 
 /**
  * Builds the Fastify app without listening, so tests can use `app.inject()`.
@@ -35,9 +55,23 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   await app.register(dbPlugin, { databaseUrl: opts.databaseUrl, client: opts.db });
 
   await app.register(healthRoutes);
+  const auth: AuthOptions = {
+    sessionSecret: opts.auth?.sessionSecret ?? randomBytes(32).toString('hex'),
+    allowedOrigins: opts.auth?.allowedOrigins ?? [DEFAULT_APP_ORIGIN],
+    secureCookies: opts.auth?.secureCookies ?? false,
+  };
+
+  // Everything under /api gets the CSRF check (first, so rejected requests never touch the DB)
+  // and `request.auth` from the session cookie.
   await app.register(
     async (api) => {
+      await api.register(csrfPlugin, { allowedOrigins: auth.allowedOrigins });
+      await api.register(sessionPlugin, {
+        secret: auth.sessionSecret,
+        secureCookies: auth.secureCookies,
+      });
       await api.register(healthRoutes);
+      await api.register(authRoutes);
     },
     { prefix: '/api' },
   );

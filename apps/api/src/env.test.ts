@@ -1,0 +1,52 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadEnv } from './env.js';
+
+const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db' };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('loadEnv: session and origin settings', () => {
+  it('uses development defaults outside production', () => {
+    const env = loadEnv({ ...base, NODE_ENV: 'development' });
+    expect(env.SESSION_SECRET.length).toBeGreaterThanOrEqual(32);
+    expect(env.APP_ORIGINS).toEqual(['http://localhost:5173']);
+  });
+
+  it('parses a comma-separated APP_ORIGIN and drops trailing slashes', () => {
+    const env = loadEnv({ ...base, APP_ORIGIN: 'https://a.example/, https://b.example' });
+    expect(env.APP_ORIGINS).toEqual(['https://a.example', 'https://b.example']);
+  });
+
+  it('exits in production when SESSION_SECRET or APP_ORIGIN is missing', () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow('exit');
+    expect(exit).toHaveBeenCalledWith(1);
+    const message = String(error.mock.calls[0]?.[0]);
+    expect(message).toContain('SESSION_SECRET: Required in production');
+    expect(message).toContain('APP_ORIGIN: Required in production');
+  });
+
+  it('rejects a short SESSION_SECRET', () => {
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('exit');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => loadEnv({ ...base, SESSION_SECRET: 'too-short' })).toThrow('exit');
+  });
+
+  it('accepts explicit production settings', () => {
+    const env = loadEnv({
+      ...base,
+      NODE_ENV: 'production',
+      SESSION_SECRET: 'x'.repeat(40),
+      APP_ORIGIN: 'https://app.example',
+    });
+    expect(env.APP_ORIGINS).toEqual(['https://app.example']);
+  });
+});
