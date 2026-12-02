@@ -111,3 +111,55 @@ export async function createSkill(
     },
   });
 }
+
+/** A valid 8-character code (unambiguous alphabet) that is unique per call. */
+export function makeShortCode(n = next()): string {
+  return `22${makeClassCode(n)}`;
+}
+
+export function createWorksheet(
+  studentId: string,
+  overrides: Partial<{
+    mode: 'interactive' | 'paper';
+    source: 'skill' | 'adaptive' | 'placement';
+    createdByRole: 'teacher' | 'parent' | 'student';
+    createdByUserId: string | null;
+    classId: string | null;
+    shortCode: string;
+    seed: number;
+  }> = {},
+  db: PrismaClient = testDb(),
+) {
+  return db.worksheet.create({
+    data: {
+      mode: 'interactive',
+      source: 'skill',
+      seed: 12345,
+      createdByRole: 'student',
+      shortCode: makeShortCode(),
+      ...overrides,
+      studentId,
+    },
+  });
+}
+
+export function createItem(
+  worksheetId: string,
+  skillId: string,
+  overrides: Partial<{ position: number; difficulty: number; seed: number; generatorVersion: number }> = {},
+  db: PrismaClient = testDb(),
+) {
+  return db.worksheetItem.create({
+    data: {
+      worksheetId,
+      skillId,
+      position: 1,
+      generatorKey: 'add-within-10',
+      generatorVersion: 1,
+      seed: 7,
+      difficulty: 1,
+      problemJson: { prompt: [{ type: 'text', value: '3 + 4 = ?' }], answer: { type: 'integer', value: 7 } },
+      ...overrides,
+    },
+  });
+}

@@ -57,6 +57,9 @@ model User {
   parentInvitesRedeemed ParentInvite[]  @relation("ParentInviteRedeemedBy")
   transferCodesCreated  TransferCode[]  @relation("TransferCodeCreatedBy")
   transferCodesRedeemed TransferCode[]  @relation("TransferCodeRedeemedBy")
+  worksheetsCreated     Worksheet[]
+  attemptsRecorded      Attempt[]
+  flagsResolved         Flag[]
 
   @@map("users")
 }
@@ -82,6 +85,7 @@ model Class {
 
   teachers    ClassTeacher[]
   enrollments Enrollment[]
+  worksheets  Worksheet[]
 
   @@map("classes")
 }
@@ -114,6 +118,10 @@ model Student {
   parents       ParentStudent[]
   parentInvites ParentInvite[]
   transferCodes TransferCode[]
+  skillStates   StudentSkillState[]
+  worksheets    Worksheet[]
+  attempts      Attempt[]
+  flags         Flag[]
 
   @@map("students")
 }
@@ -258,10 +266,14 @@ model Skill {
   createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  standard      Standard      @relation(fields: [standardId], references: [id], onDelete: Restrict)
-  prerequisites SkillPrereq[] @relation("SkillPrereqSkill")
-  dependents    SkillPrereq[] @relation("SkillPrereqPrereq")
+  standard      Standard            @relation(fields: [standardId], references: [id], onDelete: Restrict)
+  prerequisites SkillPrereq[]       @relation("SkillPrereqSkill")
+  dependents    SkillPrereq[]       @relation("SkillPrereqPrereq")
   lessons       Lesson[]
+  studentStates StudentSkillState[]
+  items         WorksheetItem[]
+  attempts      Attempt[]
+  flags         Flag[]
 
   @@index([grade])
   @@index([standardId])
@@ -300,4 +312,200 @@ model Lesson {
   @@unique([skillId, version])
   @@unique([skillId], map: "lessons_one_active_per_skill_key", where: raw("is_active"))
   @@map("lessons")
+}
+
+// ---------------------------------------------------------------------------
+// Progress: mastery state, worksheets, attempts, flags (T1.6-T1.8)
+//
+// Everything here belongs to the student (cascade-deleted with them, T12.10). Skills are
+// referenced with Restrict, since catalog skills are never deleted.
+// ---------------------------------------------------------------------------
+
+enum SkillMasteryStatus {
+  not_started
+  learning
+  mastered
+  needs_review
+
+  @@map("skill_mastery_status")
+}
+
+/// One student's mastery of one skill. Updated by the mastery engine (T6.2-T6.5) on every attempt.
+/// CHECK: mastery_score 0-1; counts non-negative; correct and wrong_streak <= attempts;
+///        review_interval_days positive when set.
+model StudentSkillState {
+  studentId          String             @map("student_id") @db.Uuid
+  skillId            String             @map("skill_id") @db.Uuid
+  status             SkillMasteryStatus @default(not_started)
+  masteryScore       Float              @default(0) @map("mastery_score")
+  attempts           Int                @default(0)
+  correct            Int                @default(0)
+  wrongStreak        Int                @default(0) @map("wrong_streak")
+  lastPracticedAt    DateTime?          @map("last_practiced_at") @db.Timestamptz(3)
+  masteredAt         DateTime?          @map("mastered_at") @db.Timestamptz(3)
+  nextReviewAt       DateTime?          @map("next_review_at") @db.Timestamptz(3)
+  reviewIntervalDays Int?               @map("review_interval_days")
+  lessonViewedAt     DateTime?          @map("lesson_viewed_at") @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  skill   Skill   @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@id([studentId, skillId])
+  @@index([studentId, nextReviewAt])
+  @@map("student_skill_state")
+}
+
+enum WorksheetMode {
+  interactive
+  paper
+
+  @@map("worksheet_mode")
+}
+
+enum WorksheetSource {
+  skill
+  adaptive
+  placement
+
+  @@map("worksheet_source")
+}
+
+enum CreatorRole {
+  teacher
+  parent
+  student
+
+  @@map("creator_role")
+}
+
+enum WorksheetStatus {
+  assigned
+  in_progress
+  completed
+  cancelled
+
+  @@map("worksheet_status")
+}
+
+/// One student's worksheet. Teacher assignments create one per student, sharing a batch_id.
+/// CHECK: short_code is 8 characters from the unambiguous alphabet; seed >= 0;
+///        a student-created worksheet has no creating user;
+///        completed_at is set exactly when status is completed.
+model Worksheet {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  mode            WorksheetMode
+  source          WorksheetSource
+  seed            Int
+  studentId       String          @map("student_id") @db.Uuid
+  classId         String?         @map("class_id") @db.Uuid
+  createdByUserId String?         @map("created_by_user_id") @db.Uuid
+  /// Kept even if the creating account is deleted; parent-created work never raises flags.
+  createdByRole   CreatorRole     @map("created_by_role")
+  /// Groups the per-student worksheets of one class assignment (batch printing, cancelling).
+  batchId         String?         @map("batch_id") @db.Uuid
+  /// Printed on paper worksheets so results can be entered later (T9.4).
+  shortCode       String          @unique @map("short_code")
+  dueAt           DateTime?       @map("due_at") @db.Timestamptz(3)
+  status          WorksheetStatus @default(assigned)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt     DateTime?       @map("completed_at") @db.Timestamptz(3)
+
+  student   Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class     Class?          @relation(fields: [classId], references: [id], onDelete: SetNull)
+  createdBy User?           @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  items     WorksheetItem[]
+
+  @@index([studentId, status])
+  @@index([classId])
+  @@index([batchId])
+  @@map("worksheets")
+}
+
+/// One problem on a worksheet. `problem_json` is a snapshot (prompt and answer) taken when the
+/// worksheet was created, so later generator changes never alter assigned work.
+/// CHECK: position >= 1; difficulty 1-3; seed >= 0; generator_version >= 1.
+model WorksheetItem {
+  id               String  @id @default(uuid(7)) @db.Uuid
+  worksheetId      String  @map("worksheet_id") @db.Uuid
+  position         Int
+  skillId          String  @map("skill_id") @db.Uuid
+  generatorKey     String  @map("generator_key")
+  generatorVersion Int     @map("generator_version")
+  seed             Int
+  difficulty       Int     @db.SmallInt
+  isReview         Boolean @default(false) @map("is_review")
+  problemJson      Json    @map("problem_json")
+
+  worksheet Worksheet @relation(fields: [worksheetId], references: [id], onDelete: Cascade)
+  skill     Skill     @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  attempt   Attempt?
+
+  @@unique([worksheetId, position])
+  @@map("worksheet_items")
+}
+
+enum AttemptSource {
+  interactive
+  paper
+
+  @@map("attempt_source")
+}
+
+/// A student's answer to one worksheet item. One attempt per item (unique worksheet_item_id).
+/// student_id and skill_id repeat the item's values so the struggle queries need no joins.
+/// CHECK: time_ms >= 0 when set.
+model Attempt {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  worksheetItemId  String        @unique @map("worksheet_item_id") @db.Uuid
+  studentId        String        @map("student_id") @db.Uuid
+  skillId          String        @map("skill_id") @db.Uuid
+  responseJson     Json          @map("response_json")
+  isCorrect        Boolean       @map("is_correct")
+  timeMs           Int?          @map("time_ms")
+  source           AttemptSource
+  /// False for paper work a parent assigned and graded at home: counts for mastery, never raises a flag.
+  countsForFlags   Boolean       @default(true) @map("counts_for_flags")
+  /// The adult who entered a paper result; null for interactive answers.
+  recordedByUserId String?       @map("recorded_by_user_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  worksheetItem WorksheetItem @relation(fields: [worksheetItemId], references: [id], onDelete: Cascade)
+  student       Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  skill         Skill         @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  recordedBy    User?         @relation(fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([studentId, skillId, createdAt])
+  @@map("attempts")
+}
+
+enum FlagStatus {
+  open
+  acknowledged
+  resolved
+
+  @@map("flag_status")
+}
+
+/// A request for teacher intervention on one student's skill (T6.4, T10.4).
+/// At most one unresolved (open or acknowledged) flag per student and skill.
+/// CHECK: resolved_at is set exactly when status is resolved.
+model Flag {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  studentId        String     @map("student_id") @db.Uuid
+  skillId          String     @map("skill_id") @db.Uuid
+  reason           String
+  status           FlagStatus @default(open)
+  note             String?
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedByUserId String?    @map("resolved_by_user_id") @db.Uuid
+  resolvedAt       DateTime?  @map("resolved_at") @db.Timestamptz(3)
+
+  student    Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  skill      Skill   @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  resolvedBy User?   @relation(fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([studentId, skillId], map: "flags_one_unresolved_per_student_skill_key", where: raw("status <> 'resolved'"))
+  @@index([studentId, status])
+  @@map("flags")
 }
