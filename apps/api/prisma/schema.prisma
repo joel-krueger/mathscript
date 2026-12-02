@@ -203,3 +203,101 @@ model TransferCode {
   @@index([studentId])
   @@map("transfer_codes")
 }
+
+// ---------------------------------------------------------------------------
+// Skill catalog (T1.4, T1.5)
+//
+// Rows come from packages/curriculum via `pnpm catalog:sync` (T4.3), which upserts and never
+// deletes: skills removed from the catalog become `inactive`, because attempts reference them.
+// Two structures: the display tree (standard -> domain/cluster) and the prerequisite graph
+// (skill_prereqs), which drives adaptivity.
+//
+// Seeds (lessons.example_seed, and worksheet seeds later) are non-negative 31-bit integers so they
+// fit Postgres `integer`.
+// ---------------------------------------------------------------------------
+
+enum SkillCatalogStatus {
+  /// Has a generator; can be practiced.
+  active
+  /// In the catalog but no generator yet. Counts as satisfied when it is someone's prerequisite.
+  pending
+  /// Removed from the catalog files. Kept because attempts reference it.
+  inactive
+
+  @@map("skill_catalog_status")
+}
+
+/// A Common Core standard, e.g. 3.OA.A.1. Domain and cluster are stored on the standard for the display tree.
+/// CHECK: grade 0-8.
+model Standard {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  code        String   @unique
+  grade       Int      @db.SmallInt
+  domain      String
+  cluster     String
+  description String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  skills Skill[]
+
+  @@map("standards")
+}
+
+/// A practicable skill under a standard, e.g. add-within-10.
+/// CHECK: slug is lowercase kebab-case; grade 0-8; an active skill has a generator key.
+model Skill {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  slug         String             @unique
+  standardId   String             @map("standard_id") @db.Uuid
+  name         String
+  grade        Int                @db.SmallInt
+  sortOrder    Int                @map("sort_order")
+  generatorKey String?            @map("generator_key")
+  status       SkillCatalogStatus @default(pending)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  standard      Standard      @relation(fields: [standardId], references: [id], onDelete: Restrict)
+  prerequisites SkillPrereq[] @relation("SkillPrereqSkill")
+  dependents    SkillPrereq[] @relation("SkillPrereqPrereq")
+  lessons       Lesson[]
+
+  @@index([grade])
+  @@index([standardId])
+  @@map("skills")
+}
+
+/// Edge in the prerequisite graph: `prereqSkill` must be mastered before `skill`.
+/// The catalog validator (T4.2) guarantees there are no cycles.
+/// CHECK: a skill is not its own prerequisite.
+model SkillPrereq {
+  skillId       String @map("skill_id") @db.Uuid
+  prereqSkillId String @map("prereq_skill_id") @db.Uuid
+
+  skill       Skill @relation("SkillPrereqSkill", fields: [skillId], references: [id], onDelete: Cascade)
+  prereqSkill Skill @relation("SkillPrereqPrereq", fields: [prereqSkillId], references: [id], onDelete: Cascade)
+
+  @@id([skillId, prereqSkillId])
+  @@index([prereqSkillId])
+  @@map("skill_prereqs")
+}
+
+/// A short lesson for a skill. Versions are kept; at most one is active per skill.
+/// Worked examples are generated live from the skill's generator with `example_seed` (T10.1).
+/// CHECK: version >= 1; example_seed >= 0.
+model Lesson {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  skillId     String   @map("skill_id") @db.Uuid
+  contentMd   String   @map("content_md")
+  exampleSeed Int      @map("example_seed")
+  version     Int
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([skillId, version])
+  @@unique([skillId], map: "lessons_one_active_per_skill_key", where: raw("is_active"))
+  @@map("lessons")
+}

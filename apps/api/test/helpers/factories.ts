@@ -67,3 +67,47 @@ export function enroll(
 ) {
   return db.enrollment.create({ data: { classId, studentId, studentCode } });
 }
+
+export function createStandard(
+  overrides: Partial<{ code: string; grade: number }> = {},
+  db: PrismaClient = testDb(),
+) {
+  const n = next();
+  return db.standard.create({
+    data: {
+      code: `3.OA.A.${n}`,
+      grade: 3,
+      domain: 'Operations and Algebraic Thinking',
+      cluster: 'Represent and solve problems involving multiplication and division',
+      description: `Standard ${n}`,
+      ...overrides,
+    },
+  });
+}
+
+export async function createSkill(
+  overrides: Partial<{
+    slug: string;
+    standardId: string;
+    grade: number;
+    sortOrder: number;
+    generatorKey: string | null;
+    status: 'active' | 'pending' | 'inactive';
+  }> = {},
+  db: PrismaClient = testDb(),
+) {
+  const n = next();
+  const standardId = overrides.standardId ?? (await createStandard({}, db)).id;
+  return db.skill.create({
+    data: {
+      slug: `skill-${n}`,
+      name: `Skill ${n}`,
+      grade: 3,
+      sortOrder: n,
+      generatorKey: `skill-${n}`,
+      status: 'active',
+      ...overrides,
+      standardId,
+    },
+  });
+}
