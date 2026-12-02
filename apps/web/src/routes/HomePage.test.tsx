@@ -1,16 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HomePage } from './HomePage';
-
-function renderHome() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <HomePage />
-    </QueryClientProvider>,
-  );
-}
+import { renderApp, signedOut, stubApi, teacherAuth } from '../test/harness';
 
 afterEach(() => {
   cleanup();
@@ -19,20 +9,36 @@ afterEach(() => {
 
 describe('HomePage', () => {
   it('shows "API OK" when /api/health succeeds', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })),
-    );
-    renderHome();
+    stubApi({ 'GET /auth/me': { body: signedOut }, 'GET /health': { body: { ok: true } } });
+    renderApp('/');
     expect(await screen.findByText('API OK')).toBeTruthy();
   });
 
   it('shows an error message when the request fails', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('nope', { status: 502 })),
-    );
-    renderHome();
+    stubApi({ 'GET /auth/me': { body: signedOut }, 'GET /health': { status: 502 } });
+    renderApp('/');
     expect(await screen.findByText(/API unavailable/)).toBeTruthy();
+  });
+
+  it('offers student and grown-up sign-in when signed out', async () => {
+    stubApi({ 'GET /auth/me': { body: signedOut }, 'GET /health': { body: { ok: true } } });
+    renderApp('/');
+    expect((await screen.findByRole('link', { name: 'I’m a student' })).getAttribute('href')).toBe(
+      '/student/login',
+    );
+    expect(screen.getByRole('link', { name: 'Teachers & parents' }).getAttribute('href')).toBe(
+      '/login',
+    );
+  });
+
+  it('links a signed-in user to their page', async () => {
+    stubApi({
+      'GET /auth/me': { body: { auth: teacherAuth } },
+      'GET /health': { body: { ok: true } },
+    });
+    renderApp('/');
+    expect((await screen.findByRole('link', { name: 'Go to my page' })).getAttribute('href')).toBe(
+      '/teacher',
+    );
   });
 });

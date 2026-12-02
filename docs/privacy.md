@@ -7,12 +7,12 @@ This file records product decisions. It is not legal advice; have it reviewed be
 
 ## Decisions
 
-| Topic                 | Decision                                                                                                                                                                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Retention             | **Keep everything indefinitely**: attempts, ended enrollments, archived classes, and inactive accounts. Nothing is deleted automatically except expired sessions, invites, and transfer codes.                                                                |
-| Deletion requests     | **Deletion removes everything** about the student: profile, enrollments, skill state, worksheets, items, attempts, flags, and parent links. Before anything is deleted, the request is **verified with a second factor directly with the parent or student**. |
-| Teacher sign-up terms | **Deferred until implementation** (the wording where a teacher confirms they have school authorization is written with the registration task, T2.3).                                                                                                          |
-| Age policy            | **One policy covers everyone.** Students 13 and older (some grade 6–8 students) get the same protections as children under 13.                                                                                                                                |
+| Topic                 | Decision                                                                                                                                                                                                                                                             |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Retention             | **Keep everything indefinitely**: attempts, ended enrollments, archived classes, and inactive accounts. Nothing is deleted automatically except expired sessions, invites, and transfer codes.                                                                       |
+| Deletion requests     | **Deletion removes everything** about the student: profile, enrollments, skill state, worksheets, items, attempts, flags, and parent links. Before anything is deleted, the request is **verified with a second factor directly with the parent or student**.        |
+| Teacher sign-up terms | **Placeholder wording in place** (T2.3): `TEACHER_TERMS` in `packages/shared/src/auth.ts`, where a teacher confirms they have school authorization. The accepted version and time are stored on the user (`terms_version`, `terms_accepted_at`). Needs legal review. |
+| Age policy            | **One policy covers everyone.** Students 13 and older (some grade 6–8 students) get the same protections as children under 13.                                                                                                                                       |
 
 ## How deletion works (implemented in T12.10)
 
@@ -41,4 +41,4 @@ This file records product decisions. It is not legal advice; have it reviewed be
   contract ends. "Keep everything forever" likely needs to become a time limit (for example, delete a student's data a set
   number of years after their last active enrollment) before launch.
 - **Teacher sign-up terms.** School authorization is the basis for consent, so the terms need a review before any real
-  students are added, even though the wording is deferred.
+  students are added. The current wording (version `draft-2026-12-02`) is a placeholder; bump the version when it changes so acceptance can be re-requested.

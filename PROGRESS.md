@@ -35,8 +35,28 @@ Final verification: install, lint, format:check, typecheck, build all pass; **33
 
 Conventions (CHECK constraints in hand-edited migration SQL, `partialIndexes` preview feature, schema test helpers) are in the README.
 
-## Next up: Phase 2 — Authentication
-Ready to start: T2.2 (sessions + CSRF Origin check). Also unblocked: P4 catalog (T4.1–T4.3), P5 generator framework (T5.1).
+## Phase 2 — Authentication ✅ complete (2026-12-02)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T2.1 | Password hashing | ✅ | Done early in Phase 1 |
+| T2.2 | Session plugin | ✅ | Signed httpOnly cookie; the DB stores only a SHA-256 of the token. 7-day adult / 1-day student sessions. CSRF: Origin/Referer check on non-GET `/api` requests. `SESSION_SECRET`, `APP_ORIGIN` required in production |
+| T2.3 | Registration | ✅ | Teachers must accept the current terms version (placeholder wording, stored on the user) |
+| T2.4 | Login, logout, me | ✅ | Equal-time failure path (dummy hash). `/me` returns `{ auth: null }` when signed out instead of 401, so the web app can ask without an error |
+| T2.5 | Student login | ✅ | Class code + student code; session ends when the class is archived or the enrollment ends |
+| T2.6 | Authorization helpers | ✅ | `canAccessStudent`, `canManageClass`, route guards; table-driven tests across every role; admin access logged |
+| T2.7 | Rate limiting | ✅ | **Deviation:** students get 60/min per IP (classroom NAT) plus a failure-only limit per class code; adults 10/min per IP plus failures per email. In-memory, single instance only |
+| T2.8 | Web auth context | ✅ | `useAuth` over `/api/auth/me`; role-guarded routes redirect to the right login page |
+| T2.9 | Adult login/register pages | ✅ | Field-level errors from the API (e.g. email taken) |
+| T2.10 | Student login page | ✅ | Large touch targets; class code remembered on the device. Added early: an "I'm done" sign-out on the student home |
+| T2.11 | Admin bootstrap | ✅ | `admin:create` CLI with a generated password |
+
+Verification: lint, format, typecheck, build pass; all tests pass; Chromium smoke test against the real API (teacher login/reload/sign-out, register validation, student wrong code then login on iPad size, no horizontal overflow on iPad or phone).
+
+Follow-ups recorded in `PLAN.md`: T3.10 must end old enrollments; T3.11 must delete the class's sessions.
+
+## Next up: Phase 3 — Rosters and accounts
+Ready to start: T3.1. Also unblocked: P4 catalog (T4.1–T4.3), P5 generator framework (T5.1).
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**
