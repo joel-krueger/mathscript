@@ -108,6 +108,33 @@ pnpm db:seed                                         # run apps/api/prisma/seed.
 pnpm --filter @mathscript/api db:deploy              # apply pending migrations without prompts (CI/prod)
 ```
 
+Prisma 7's `migrate dev` no longer regenerates the client; run `pnpm --filter @mathscript/api db:generate` after a
+schema change.
+
+### Schema conventions
+
+- Tables and columns are snake_case; IDs are UUIDv7; timestamps are `timestamptz`.
+- Grade levels are integers: `0` is kindergarten, `1`–`8` are grades 1–8.
+- **CHECK constraints** (formats, ranges, consistency rules) can't be written in `schema.prisma`. Create the migration
+  with `pnpm --filter @mathscript/api exec prisma migrate dev --create-only --name <name>`, append the
+  `ALTER TABLE ... ADD CONSTRAINT ... CHECK (...)` statements to its `migration.sql`, then run `pnpm db:migrate` to
+  apply it. List each CHECK in the model's `///` comment so readers of the schema know it exists.
+- **Partial unique indexes** (for example "one active enrollment per student code") use Prisma's `partialIndexes`
+  preview feature: `@@unique([...], where: raw("ended_at IS NULL"))`.
+- Schema tests live in `apps/api/test/schema/`. `expectConstraintViolation(write, 'constraint_name')` asserts that a
+  specific constraint rejected a write; row factories are in `apps/api/test/helpers/factories.ts`.
+
+### Dev logins
+
+`pnpm db:seed` (also run by `pnpm db:reset`) creates these **development-only** accounts. It refuses to run when
+`NODE_ENV=production`.
+
+| Who     | Login                                            | Notes                                          |
+| ------- | ------------------------------------------------ | ---------------------------------------------- |
+| Teacher | `teacher@example.com` / `dev-teacher-pass`       | Teaches "Room 12 Math" (grade 3)               |
+| Parent  | `parent@example.com` / `dev-parent-pass`         | Linked to Amara O. and Ben O.                  |
+| Student | class code `MATH23` + student code `1001`–`1005` | Amara O., Ben O., Chen W., Diego R., Fatima S. |
+
 API tests (`apps/api/test`) run against `TEST_DATABASE_URL`, never the dev database. Vitest's global setup runs
 `prisma migrate deploy` on the test database once per run, every test starts with all tables truncated (`resetDb()`
 in `apps/api/test/helpers/db.ts`), and test files run one at a time. Run them with `pnpm test` or

@@ -16,8 +16,27 @@
 
 Final verification: install, lint, format:check, typecheck, build all pass; **33 tests in 10 files pass**; `pnpm dev` end-to-end smoke test OK.
 
-## Next up: Phase 1 — Database schema
-Ready to start: T1.1 (users), T1.4 (standards/skills). Also unblocked: P5 generator framework (T5.1), P4 catalog format (T4.1).
+## Phase 1 — Database schema ✅ complete (2026-12-02)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T1.1 | Users | ✅ | Role enum; unique email, CHECK that it is stored lowercased. UUIDv7 ids and `timestamptz` everywhere |
+| T1.2 | Classes, students, enrollments | ✅ | Class `timezone`; class code CHECK (unambiguous alphabet); partial unique indexes on active enrollments (`ended_at IS NULL`); deleting a class with enrollments is refused |
+| T1.3 | Parent links and invites | ✅ | Single-use redemption via conditional update, documented in the schema and tested |
+| T1.4 | Standards, skills, prerequisites | ✅ | Skill status `active`/`pending`/`inactive`; active requires a generator key; no self-prerequisites |
+| T1.5 | Lessons | ✅ | Versions kept; partial unique index allows one active lesson per skill |
+| T1.6 | Student skill state | ✅ | CHECKs keep score in 0–1 and counts consistent; index `(student_id, next_review_at)` |
+| T1.7 | Worksheets, items, attempts | ✅ | `batch_id`, `short_code`, `due_at`, `created_by_role`, `counts_for_flags`; one attempt per item (unique) |
+| T1.8 | Flags | ✅ | One **unresolved** (open or acknowledged) flag per student and skill: slightly stricter than the plan's "one open", plan updated |
+| T1.9 | Dev seed | ✅ | Idempotent; logins in README; refuses `NODE_ENV=production`. `db:reset` itself not run here (Prisma blocks it for AI agents); verified instead by migrating a fresh database and seeding it |
+| T1.10 | Transfer codes | ✅ | Same shape as parent invites |
+| T1.11 | Privacy decisions | ✅ | See `docs/privacy.md` (open follow-ups listed there) |
+| T2.1 | Password hashing | ✅ (early) | argon2id via `@node-rs/argon2`; pulled forward because the seed needs real hashes |
+
+Conventions (CHECK constraints in hand-edited migration SQL, `partialIndexes` preview feature, schema test helpers) are in the README.
+
+## Next up: Phase 2 — Authentication
+Ready to start: T2.2 (sessions + CSRF Origin check). Also unblocked: P4 catalog (T4.1–T4.3), P5 generator framework (T5.1).
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

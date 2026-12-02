@@ -19,7 +19,12 @@ describe('student skill state (T1.6)', () => {
       data: { studentId: student.id, skillId: skill.id },
     });
 
-    expect(state).toMatchObject({ status: 'not_started', masteryScore: 0, attempts: 0, correct: 0 });
+    expect(state).toMatchObject({
+      status: 'not_started',
+      masteryScore: 0,
+      attempts: 0,
+      correct: 0,
+    });
     await expectConstraintViolation(
       db.studentSkillState.create({ data: { studentId: student.id, skillId: skill.id } }),
       'student_skill_state_pkey',
@@ -30,8 +35,16 @@ describe('student skill state (T1.6)', () => {
     ['score above 1', { masteryScore: 1.01 }, 'student_skill_state_score_range'],
     ['negative score', { masteryScore: -0.1 }, 'student_skill_state_score_range'],
     ['more correct than attempts', { attempts: 2, correct: 3 }, 'student_skill_state_counts_valid'],
-    ['streak longer than attempts', { attempts: 1, wrongStreak: 2 }, 'student_skill_state_counts_valid'],
-    ['zero review interval', { reviewIntervalDays: 0 }, 'student_skill_state_review_interval_positive'],
+    [
+      'streak longer than attempts',
+      { attempts: 1, wrongStreak: 2 },
+      'student_skill_state_counts_valid',
+    ],
+    [
+      'zero review interval',
+      { reviewIntervalDays: 0 },
+      'student_skill_state_review_interval_positive',
+    ],
   ])('rejects %s', async (_label, data, constraint) => {
     const [student, skill] = [await createStudent(), await createSkill()];
     await expectConstraintViolation(
@@ -43,7 +56,10 @@ describe('student skill state (T1.6)', () => {
   it('finds due reviews with the (student, next_review_at) index columns', async () => {
     const student = await createStudent();
     const now = new Date();
-    for (const [offsetDays, slug] of [[-2, 'overdue'], [3, 'later']] as const) {
+    for (const [offsetDays, slug] of [
+      [-2, 'overdue'],
+      [3, 'later'],
+    ] as const) {
       const skill = await createSkill({ slug });
       await db.studentSkillState.create({
         data: {

@@ -9,7 +9,10 @@ describe('classes, students, and enrollments (T1.2)', () => {
   describe('classes', () => {
     it('rejects a duplicate class code', async () => {
       await createClass({ classCode: 'MATH23' });
-      await expectConstraintViolation(createClass({ classCode: 'MATH23' }), 'classes_class_code_key');
+      await expectConstraintViolation(
+        createClass({ classCode: 'MATH23' }),
+        'classes_class_code_key',
+      );
     });
 
     it.each([

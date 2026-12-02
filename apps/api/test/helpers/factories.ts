@@ -19,7 +19,11 @@ export function makeClassCode(n = next()): string {
 }
 
 export function createUser(
-  overrides: Partial<{ email: string; role: 'teacher' | 'parent' | 'admin'; displayName: string }> = {},
+  overrides: Partial<{
+    email: string;
+    role: 'teacher' | 'parent' | 'admin';
+    displayName: string;
+  }> = {},
   db: PrismaClient = testDb(),
 ) {
   const n = next();
@@ -35,7 +39,12 @@ export function createUser(
 }
 
 export function createClass(
-  overrides: Partial<{ name: string; gradeLevel: number; classCode: string; timezone: string }> = {},
+  overrides: Partial<{
+    name: string;
+    gradeLevel: number;
+    classCode: string;
+    timezone: string;
+  }> = {},
   db: PrismaClient = testDb(),
 ) {
   const n = next();
@@ -146,7 +155,12 @@ export function createWorksheet(
 export function createItem(
   worksheetId: string,
   skillId: string,
-  overrides: Partial<{ position: number; difficulty: number; seed: number; generatorVersion: number }> = {},
+  overrides: Partial<{
+    position: number;
+    difficulty: number;
+    seed: number;
+    generatorVersion: number;
+  }> = {},
   db: PrismaClient = testDb(),
 ) {
   return db.worksheetItem.create({
@@ -158,7 +172,10 @@ export function createItem(
       generatorVersion: 1,
       seed: 7,
       difficulty: 1,
-      problemJson: { prompt: [{ type: 'text', value: '3 + 4 = ?' }], answer: { type: 'integer', value: 7 } },
+      problemJson: {
+        prompt: [{ type: 'text', value: '3 + 4 = ?' }],
+        answer: { type: 'integer', value: 7 },
+      },
       ...overrides,
     },
   });

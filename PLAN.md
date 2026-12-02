@@ -75,9 +75,9 @@ transfer_codes     id, student_id, code (unique), created_by, expires_at, redeem
                    (moves a student, with their history, to another teacher's class)
 
 standards          id, code ("3.OA.A.1"), grade, domain, cluster, description
-skills             id, slug ("add-within-10"), standard_id, name, grade, sort_order, generator_key, status [active|pending]
+skills             id, slug ("add-within-10"), standard_id, name, grade, sort_order, generator_key?, status [active|pending|inactive]
 skill_prereqs      skill_id, prereq_skill_id
-lessons            id, skill_id, content_md, example_seed, version
+lessons            id, skill_id, content_md, example_seed, version, is_active   (one active lesson per skill)
 
 student_skill_state  student_id, skill_id, status [not_started|learning|mastered|needs_review],
                      mastery_score (0..1), attempts, correct, wrong_streak,
@@ -295,8 +295,8 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 
 **T1.8 Flags**
 - Depends on: T1.2, T1.4
-- Do: create the `flags` table with a partial unique index so a student and skill can have only one `open` flag.
-- Done when: a test shows a second open flag is rejected.
+- Do: create the `flags` table with a partial unique index so a student and skill can have only one **unresolved** (`open` or `acknowledged`) flag. Acknowledging a flag must not let the engine open a duplicate while the teacher is working on it.
+- Done when: a test shows a second open flag is rejected, including while the first is acknowledged.
 
 **T1.9 Development seed script**
 - Depends on: T1.3
@@ -325,7 +325,7 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 
 ### Phase 2: Authentication
 
-**T2.1 Password hashing utility**
+**T2.1 Password hashing utility** (done early, with T1.9: the seed needs real hashes)
 - Depends on: T0.4
 - Do: `hashPassword` and `verifyPassword` using argon2id.
 - Done when: tests show a correct password verifies, a wrong one fails, and hashes differ for the same input.
@@ -540,6 +540,7 @@ Done when, for each: the validator passes, and every skill either names a genera
 **T5.1 Seeded random number utility**
 - Depends on: T0.6
 - Do: in `packages/shared`:
+  - seeds are non-negative 31-bit integers (`0 … 2^31 − 1`) so they fit the Postgres `integer` columns (T1.5, T1.7); `deriveSeed` must stay in that range
   - a `createRng(seed)` function (mulberry32) with helpers `int(min,max)`, `pick(arr)`, `shuffle(arr)`, `bool(p)`
   - `deriveSeed(parentSeed, index)` for per-item seeds
 - Done when: tests show the same seed always gives the same sequence.
