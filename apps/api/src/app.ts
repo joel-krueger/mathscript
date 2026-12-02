@@ -1,5 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyPluginAsync,
+  type FastifyServerOptions,
+} from 'fastify';
 import type { PrismaClient } from './db.js';
 import { csrfPlugin } from './plugins/csrf.js';
 import { dbPlugin } from './plugins/db.js';
@@ -21,6 +25,8 @@ export interface BuildAppOptions {
    * them and get a random per-process secret, the dev web origin, and non-Secure cookies.
    */
   auth?: Partial<AuthOptions>;
+  /** Extra route plugins mounted inside `/api` (with sessions and CSRF). Used by tests. */
+  apiPlugins?: FastifyPluginAsync[];
 }
 
 export interface AuthOptions {
@@ -72,6 +78,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
       });
       await api.register(healthRoutes);
       await api.register(authRoutes);
+      for (const plugin of opts.apiPlugins ?? []) await api.register(plugin);
     },
     { prefix: '/api' },
   );
