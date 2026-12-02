@@ -1,11 +1,18 @@
 // Prisma schema. The connection URL comes from prisma.config.ts (DATABASE_URL);
 // at runtime the client connects through the @prisma/adapter-pg driver adapter.
+//
+// Conventions:
+// - Tables and columns are snake_case in the database (@@map / @map).
+// - IDs are UUIDv7 (time-ordered) stored as native `uuid`.
+// - CHECK constraints can't be written in this file. They are added by hand to the
+//   migration SQL (Prisma leaves them alone) and listed in a comment on each model.
 
 generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "js"
+  previewFeatures     = ["partialIndexes"]
 }
 
 datasource db {
@@ -19,4 +26,30 @@ model AppMeta {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("app_meta")
+}
+
+// ---------------------------------------------------------------------------
+// Accounts (T1.1)
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  teacher
+  parent
+  admin
+
+  @@map("user_role")
+}
+
+/// Adult accounts: teachers, parents, and internal admins.
+/// CHECK: email is stored lowercased (users_email_lowercase).
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole
+  displayName  String   @map("display_name")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("users")
 }
