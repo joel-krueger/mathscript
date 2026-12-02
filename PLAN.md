@@ -319,6 +319,7 @@ Each task adds Prisma models, a migration, and a small integration test proving 
   - the wording of the teacher sign-up terms (the teacher confirms they have school authorization)
   - COPPA covers children under 13. Grades 6–8 include some 13–14 year olds; confirm one policy covers everyone.
 - Done when: the decisions are recorded in `docs/privacy.md`. T12.10 implements them.
+- **Status (2026-12-02): decided**, see `docs/privacy.md`. Keep all data indefinitely; deletion removes everything after verification with a second factor; one policy for all ages; sign-up terms written with T2.3. Open: deletion for students with no linked parent, school-initiated deletion, and the retention risks listed there.
 
 ---
 
@@ -1023,12 +1024,17 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 **T12.9 Scheduled jobs**
 - Depends on: T12.5, T1.11
-- Do: a small job runner (a cron container or the host's scheduler) running idempotent scripts: delete expired sessions, invites, and transfer codes, and apply the retention rules from `docs/privacy.md`.
+- Do: a small job runner (a cron container or the host's scheduler) running idempotent scripts: delete expired sessions, invites, and transfer codes. There are no other retention jobs, because `docs/privacy.md` keeps all other data indefinitely; add them here if that decision changes.
 - Done when: each job has an integration test and runs on a schedule in staging.
 
 **T12.10 Data deletion**
-- Depends on: T1.11, T2.11
-- Do: implement the deletion process from `docs/privacy.md`: delete a student (all attempts, state, worksheets, links), delete an adult account, and delete a class with its students when a school asks. Admin-only, logged, and confirmed by typing the name.
+- Depends on: T1.11, T2.11, T12.3 (email sending)
+- Do: implement the deletion process from `docs/privacy.md`:
+  - a linked parent requests deletion of a child's data; a one-time code sent to the parent's verified email confirms it (second factor), then every row about the student is deleted in one transaction (profile, enrollments, skill state, worksheets, items, attempts, flags, parent links)
+  - teachers and parents can delete their own accounts the same way, verified by a code sent to their own email
+  - an admin tool for requests that arrive through support, using the same verification
+  - log each deletion without the child's name (requester, time, hashed student ID)
+  - the paths for students with no linked parent and for school-initiated deletion wait on the open items in `docs/privacy.md`
 - Done when: tests show no rows for a deleted student remain in any table.
 
 ---
@@ -1071,4 +1077,4 @@ Decided with the product owner on 2026-12-02. Change a decision here first, then
 
 1. **Hosting target and budget:** needed before T12.6.
 2. **Who writes content?** C-tasks and L-tasks need a teacher or curriculum reviewer, more so now that 6–8 is in scope.
-3. **Retention periods:** the actual numbers are decided in T1.11.
+3. **Privacy follow-ups** (T1.11 is otherwise decided; see `docs/privacy.md`): deletion for students with no linked parent, deletion requested by a school, backup retention, and a legal review of keeping data indefinitely.
