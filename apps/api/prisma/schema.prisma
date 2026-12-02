@@ -51,7 +51,12 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  classesTaught ClassTeacher[]
+  classesTaught         ClassTeacher[]
+  children              ParentStudent[]
+  parentInvitesCreated  ParentInvite[]  @relation("ParentInviteCreatedBy")
+  parentInvitesRedeemed ParentInvite[]  @relation("ParentInviteRedeemedBy")
+  transferCodesCreated  TransferCode[]  @relation("TransferCodeCreatedBy")
+  transferCodesRedeemed TransferCode[]  @relation("TransferCodeRedeemedBy")
 
   @@map("users")
 }
@@ -105,7 +110,10 @@ model Student {
   gradeLevel  Int      @map("grade_level") @db.SmallInt
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  enrollments Enrollment[]
+  enrollments   Enrollment[]
+  parents       ParentStudent[]
+  parentInvites ParentInvite[]
+  transferCodes TransferCode[]
 
   @@map("students")
 }
@@ -131,4 +139,67 @@ model Enrollment {
   @@unique([classId, studentId], map: "enrollments_active_class_student_key", where: raw("ended_at IS NULL"))
   @@index([studentId])
   @@map("enrollments")
+}
+
+// ---------------------------------------------------------------------------
+// Parents and transfers (T1.3, T1.10)
+//
+// Invite and transfer codes are single use. Redeem them with a conditional update
+// (`updateMany({ where: { id, redeemedAt: null, expiresAt: { gt: now } } })`) and treat
+// "0 rows updated" as already used or expired, so two simultaneous redemptions can't both win.
+// ---------------------------------------------------------------------------
+
+/// Links a parent account to a child. Many-to-many: a child can have several parents.
+model ParentStudent {
+  parentUserId String   @map("parent_user_id") @db.Uuid
+  studentId    String   @map("student_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  parent  User    @relation(fields: [parentUserId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([parentUserId, studentId])
+  @@index([studentId])
+  @@map("parent_students")
+}
+
+/// A code a teacher gives a parent so the parent can link to a child (T3.4).
+/// CHECK: code is 8 characters from the unambiguous alphabet; expires after it was created;
+///        a redeemer implies a redemption time (the redeemer may later be deleted, leaving the time).
+model ParentInvite {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  studentId        String    @map("student_id") @db.Uuid
+  code             String    @unique
+  createdByUserId  String    @map("created_by_user_id") @db.Uuid
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  redeemedByUserId String?   @map("redeemed_by_user_id") @db.Uuid
+  redeemedAt       DateTime? @map("redeemed_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  student    Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdBy  User    @relation("ParentInviteCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  redeemedBy User?   @relation("ParentInviteRedeemedBy", fields: [redeemedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@map("parent_invites")
+}
+
+/// A code that moves a student, with their history, to another teacher's class (T3.10).
+/// Same shape and CHECKs as parent_invites.
+model TransferCode {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  studentId        String    @map("student_id") @db.Uuid
+  code             String    @unique
+  createdByUserId  String    @map("created_by_user_id") @db.Uuid
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  redeemedByUserId String?   @map("redeemed_by_user_id") @db.Uuid
+  redeemedAt       DateTime? @map("redeemed_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  student    Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdBy  User    @relation("TransferCodeCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  redeemedBy User?   @relation("TransferCodeRedeemedBy", fields: [redeemedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@map("transfer_codes")
 }
