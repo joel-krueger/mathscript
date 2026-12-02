@@ -21,3 +21,6 @@ Ready to start: T1.1 (users), T1.4 (standards/skills). Also unblocked: P5 genera
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**
+
+## Privacy decisions (2026-12-02)
+T1.11 decided and recorded in `docs/privacy.md`: keep all data indefinitely, deletion removes everything after a second-factor check with the parent, one policy for all ages, teacher sign-up terms written with T2.3. Open follow-ups are listed there, including a flagged legal risk in indefinite retention.

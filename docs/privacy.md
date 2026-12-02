@@ -7,12 +7,12 @@ This file records product decisions. It is not legal advice; have it reviewed be
 
 ## Decisions
 
-| Topic                        | Decision                                                                                                                                                                                                                                                       |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Retention                    | **Keep everything indefinitely**: attempts, ended enrollments, archived classes, and inactive accounts. Nothing is deleted automatically except expired sessions, invites, and transfer codes.                                                                 |
-| Deletion requests            | **Deletion removes everything** about the student: profile, enrollments, skill state, worksheets, items, attempts, flags, and parent links. Before anything is deleted, the request is **verified with a second factor directly with the parent or student**. |
-| Teacher sign-up terms        | **Deferred until implementation** (the wording where a teacher confirms they have school authorization is written with the registration task, T2.3).                                                                                                           |
-| Age policy                   | **One policy covers everyone.** Students 13 and older (some grade 6–8 students) get the same protections as children under 13.                                                                                                                                 |
+| Topic                 | Decision                                                                                                                                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Retention             | **Keep everything indefinitely**: attempts, ended enrollments, archived classes, and inactive accounts. Nothing is deleted automatically except expired sessions, invites, and transfer codes.                                                                |
+| Deletion requests     | **Deletion removes everything** about the student: profile, enrollments, skill state, worksheets, items, attempts, flags, and parent links. Before anything is deleted, the request is **verified with a second factor directly with the parent or student**. |
+| Teacher sign-up terms | **Deferred until implementation** (the wording where a teacher confirms they have school authorization is written with the registration task, T2.3).                                                                                                          |
+| Age policy            | **One policy covers everyone.** Students 13 and older (some grade 6–8 students) get the same protections as children under 13.                                                                                                                                |
 
 ## How deletion works (implemented in T12.10)
 
