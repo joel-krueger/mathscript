@@ -97,6 +97,7 @@ describe('RegisterPage (T2.9)', () => {
           },
         },
       },
+      'GET /parent/children': { body: { children: [] } },
     });
     renderApp('/register');
     fireEvent.click(screen.getByLabelText('parent'));
@@ -106,7 +107,7 @@ describe('RegisterPage (T2.9)', () => {
     fill('Password', 'a long enough password');
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(await screen.findByText(/Your children will appear here/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Add your child' })).toBeTruthy();
     expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ role: 'parent' });
     expect(calls.find((c) => c.method === 'POST')?.body).not.toHaveProperty('acceptedTerms');
   });

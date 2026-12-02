@@ -126,6 +126,27 @@ once):
 pnpm --filter @mathscript/api admin:create --email ops@example.com --name "Ops Admin"
 ```
 
+### Classes, rosters, and parents
+
+All routes below are under `/api`. `/classes/:classId/...` routes require a teacher of that class (or an admin);
+other teachers get `403`.
+
+| Route                                                                                    | Notes                                                                                             |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `GET/POST /classes`, `GET/PATCH /classes/:classId`                                       | The teacher's classes; new classes get a 6-character code                                         |
+| `POST /classes/:classId/archive`                                                         | Locks the roster and signs students out; history stays readable                                   |
+| `POST /classes/:classId/regenerate-code`                                                 | New class code; every student session for the class ends                                          |
+| `GET/POST /classes/:classId/students`, `POST .../students/bulk`                          | Roster; 4-digit codes generated or chosen; bulk paste is all-or-nothing                           |
+| `PATCH/DELETE /classes/:classId/students/:studentId`                                     | Edit; remove ends the enrollment (the student and history stay)                                   |
+| `POST .../students/:studentId/regenerate-code`                                           | New student code; that student's sessions end                                                     |
+| `POST .../students/:studentId/parent-invites`                                            | 8-character, 14-day, single-use invite code                                                       |
+| `POST .../students/:studentId/move`                                                      | Move to another of the teacher's classes                                                          |
+| `POST .../students/:studentId/transfer-codes`, `POST /classes/:classId/transfers/redeem` | Transfer to another teacher                                                                       |
+| `POST /classes/:classId/new-year`                                                        | New class (grade + 1, same students and codes); the old class is archived and its enrollments end |
+| `GET /parent/children`, `POST /parent/invites/redeem`                                    | Parent's linked children; redeem an invite                                                        |
+
+Code redemption routes are limited to 10 requests per minute per IP.
+
 ## Database migrations & tests
 
 The API uses Prisma 7 (`apps/api/prisma/schema.prisma`, config in `apps/api/prisma.config.ts`, which loads the
@@ -187,12 +208,15 @@ pnpm --filter @mathscript/web preview # serve the production build
 
 The home page calls `/api/health` and shows "API OK" when the API is reachable.
 
-| Path                                        | Page                                                                  |
-| ------------------------------------------- | --------------------------------------------------------------------- |
-| `/login`                                    | Adult sign-in (teacher, parent, admin)                                |
-| `/register`                                 | Teacher or parent sign-up                                             |
-| `/student/login`                            | Student sign-in (the class code is remembered on the device)          |
-| `/teacher`, `/parent`, `/admin`, `/student` | Role home pages; signed-out visitors are sent to the right login page |
+| Path                                        | Page                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| `/login`                                    | Adult sign-in (teacher, parent, admin)                                    |
+| `/register`                                 | Teacher or parent sign-up                                                 |
+| `/student/login`                            | Student sign-in (the class code is remembered on the device)              |
+| `/teacher`, `/parent`, `/admin`, `/student` | Role home pages; signed-out visitors are sent to the right login page     |
+| `/teacher/classes/:classId`                 | Class roster: add/edit/remove, parent invites, moves, transfers, new year |
+| `/teacher/classes/:classId/cards`           | Printable login cards                                                     |
+| `/parent/add-child`                         | Redeem a parent invite code                                               |
 
 ## CI
 

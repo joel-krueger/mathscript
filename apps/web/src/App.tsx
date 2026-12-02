@@ -2,7 +2,12 @@ import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router';
 import { useAuth, useLogout } from './auth/auth';
 import { RequireRole } from './auth/RequireRole';
 import { HomePage } from './routes/HomePage';
-import { AdminHome, ParentHome, StudentHome, TeacherHome } from './routes/HomePages';
+import { AdminHome, StudentHome } from './routes/HomePages';
+import { AddChildPage } from './routes/parent/AddChildPage';
+import { ParentHome } from './routes/parent/ParentHome';
+import { ClassPage } from './routes/teacher/ClassPage';
+import { LoginCards } from './routes/teacher/LoginCards';
+import { TeacherHome } from './routes/teacher/TeacherHome';
 import { LoginPage } from './routes/LoginPage';
 import { NotFoundPage } from './routes/NotFoundPage';
 import { RegisterPage } from './routes/RegisterPage';
@@ -40,7 +45,7 @@ function AccountMenu() {
 export function AppRoutes() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-slate-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
           <Link to="/" className="text-xl font-bold tracking-tight text-indigo-600">
             MathScript
@@ -48,7 +53,7 @@ export function AppRoutes() {
           <AccountMenu />
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 print:max-w-none print:p-0">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -71,10 +76,34 @@ export function AppRoutes() {
             }
           />
           <Route
+            path="/teacher/classes/:classId"
+            element={
+              <RequireRole role="teacher">
+                <ClassPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/classes/:classId/cards"
+            element={
+              <RequireRole role="teacher">
+                <LoginCards />
+              </RequireRole>
+            }
+          />
+          <Route
             path="/parent"
             element={
               <RequireRole role="parent">
                 <ParentHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/parent/add-child"
+            element={
+              <RequireRole role="parent">
+                <AddChildPage />
               </RequireRole>
             }
           />
