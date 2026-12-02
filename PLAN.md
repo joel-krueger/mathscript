@@ -374,6 +374,7 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 **T2.7 Login rate limiting**
 - Depends on: T2.4, T2.5
 - Do: `@fastify/rate-limit` on the auth routes: 10 per minute per IP for adults, and a stricter limit per class code for student login to stop code guessing.
+- As built: 10/min per IP on adult login and register; 60/min per IP on student login (a whole classroom often shares one IP behind school NAT); plus failure-only limits of 10 per 5 minutes per class code and 10 per 15 minutes per email (`429 TOO_MANY_ATTEMPTS`). The failure counters are in memory (single API instance); move them to Postgres or Redis before running more than one instance.
 - Done when: a test shows the 11th request returns 429.
 
 **T2.8 Web: auth context and protected routes**
@@ -466,13 +467,13 @@ Each task adds Prisma models, a migration, and a small integration test proving 
 - Do:
   - **Within one teacher:** "Move to class…" ends the old enrollment and creates a new one in another of the teacher's classes.
   - **To another teacher:** the current teacher creates a transfer code (8 characters, 14-day expiry, single use). The new teacher redeems it to enroll the existing student in their class; the old enrollment ends.
-  - **New school year:** "Start a new year from this class" creates a new class (new class code, grade + 1) with the same students enrolled, and archives the old class.
+  - **New school year:** "Start a new year from this class" creates a new class (new class code, grade + 1) with the same students enrolled, and archives the old class. It must also end the old class's enrollments: student access (and teacher access to students) is based on active enrollments, so an archived class whose enrollments stay open would keep both.
   - In every case the student keeps their skill state, attempts, and parent links.
 - Done when: tests show history and parent links survive all three moves, and the old teacher gets 403 afterwards.
 
 **T3.11 Regenerate login codes**
 - Depends on: T3.2
-- Do: a teacher can regenerate the class code, or one student's code, in one click (for example if a code card was lost). Existing student sessions for that class end.
+- Do: a teacher can regenerate the class code, or one student's code, in one click (for example if a code card was lost). Existing student sessions for that class end (delete `sessions` rows by `class_id`; regenerating one student's code deletes only that student's sessions).
 - Done when: the old code fails and the new one works.
 
 ---

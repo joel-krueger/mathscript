@@ -1,1 +1,3 @@
 export const packageName = '@mathscript/shared';
+
+export * from './auth.js';

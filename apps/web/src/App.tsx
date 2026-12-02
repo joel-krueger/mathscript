@@ -1,18 +1,91 @@
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router';
+import { useAuth, useLogout } from './auth/auth';
+import { RequireRole } from './auth/RequireRole';
 import { HomePage } from './routes/HomePage';
+import { AdminHome, ParentHome, StudentHome, TeacherHome } from './routes/HomePages';
+import { LoginPage } from './routes/LoginPage';
 import { NotFoundPage } from './routes/NotFoundPage';
+import { RegisterPage } from './routes/RegisterPage';
+import { StudentLoginPage } from './routes/StudentLoginPage';
+
+/** Header account area: the adult's name and "Sign out", or a "Sign in" link. */
+function AccountMenu() {
+  const { auth, isLoading } = useAuth();
+  const logout = useLogout();
+  const navigate = useNavigate();
+  if (isLoading || auth?.kind === 'student') return null;
+  if (!auth) {
+    return (
+      <Link to="/login" className="font-semibold text-indigo-600 hover:underline">
+        Sign in
+      </Link>
+    );
+  }
+  return (
+    <div className="flex items-center gap-4 text-sm">
+      <span className="text-slate-600">{auth.user.displayName}</span>
+      <button
+        type="button"
+        onClick={() =>
+          logout.mutate(undefined, { onSuccess: () => navigate('/', { replace: true }) })
+        }
+        className="rounded-lg px-3 py-1.5 font-semibold text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50"
+      >
+        Sign out
+      </button>
+    </div>
+  );
+}
 
 export function AppRoutes() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-3xl px-6 py-4">
-          <h1 className="text-xl font-bold tracking-tight text-indigo-600">MathScript</h1>
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
+          <Link to="/" className="text-xl font-bold tracking-tight text-indigo-600">
+            MathScript
+          </Link>
+          <AccountMenu />
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/student/login" element={<StudentLoginPage />} />
+          <Route
+            path="/student"
+            element={
+              <RequireRole role="student">
+                <StudentHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher"
+            element={
+              <RequireRole role="teacher">
+                <TeacherHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/parent"
+            element={
+              <RequireRole role="parent">
+                <ParentHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <RequireRole role="admin">
+                <AdminHome />
+              </RequireRole>
+            }
+          />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

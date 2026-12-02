@@ -1,8 +1,19 @@
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { randomBytes } from 'node:crypto';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyPluginAsync,
+  type FastifyServerOptions,
+} from 'fastify';
+import { DEFAULT_RATE_LIMITS, type RateLimitSettings } from './auth/rate-limits.js';
 import type { PrismaClient } from './db.js';
+import { AppError } from './errors.js';
+import { csrfPlugin } from './plugins/csrf.js';
 import { dbPlugin } from './plugins/db.js';
+import { sessionPlugin } from './plugins/session.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { genReqId, requestIdPlugin } from './plugins/request-id.js';
+import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 
 export interface BuildAppOptions {
@@ -12,7 +23,33 @@ export interface BuildAppOptions {
   databaseUrl?: string;
   /** An existing Prisma client to use as `app.db` instead (not disconnected on close). */
   db?: PrismaClient;
+  /**
+   * Session and CSRF settings. The server passes values from the environment; tests can omit
+   * them and get a random per-process secret, the dev web origin, and non-Secure cookies.
+   */
+  auth?: Partial<AuthOptions>;
+  /** Login throttling (T2.7). Defaults to DEFAULT_RATE_LIMITS; `false` turns it off. */
+  rateLimits?: RateLimitSettings | false;
+  /**
+   * Fastify `trustProxy`: set when the API runs behind a reverse proxy or load balancer, so
+   * `request.ip` (used by the rate limits) is the client's address, not the proxy's. `true` trusts any
+   * proxy; a string lists trusted proxy addresses or CIDRs (e.g. "10.0.0.0/8").
+   */
+  trustProxy?: boolean | string;
+  /** Extra route plugins mounted inside `/api` (with sessions and CSRF). Used by tests. */
+  apiPlugins?: FastifyPluginAsync[];
 }
+
+export interface AuthOptions {
+  sessionSecret: string;
+  /** Browser origins allowed to make state-changing requests (CSRF check). */
+  allowedOrigins: string[];
+  /** Set `Secure` on the session cookie (production, HTTPS). */
+  secureCookies: boolean;
+}
+
+/** Default origin for development and tests: the Vite dev server. */
+export const DEFAULT_APP_ORIGIN = 'http://localhost:5173';
 
 /**
  * Builds the Fastify app without listening, so tests can use `app.inject()`.
@@ -28,16 +65,45 @@ export interface BuildAppOptions {
 export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInstance> {
   // Request IDs: an incoming well-formed `x-request-id` is reused, otherwise a UUID is
   // generated. Fastify adds it to every request log line as `reqId`.
-  const app = Fastify({ logger: opts.logger ?? true, genReqId });
+  const serverOptions: FastifyServerOptions = {
+    logger: opts.logger ?? true,
+    genReqId,
+    trustProxy: opts.trustProxy ?? false,
+  };
+  const app = Fastify(serverOptions);
 
   await app.register(requestIdPlugin);
   await app.register(errorHandlerPlugin);
   await app.register(dbPlugin, { databaseUrl: opts.databaseUrl, client: opts.db });
 
   await app.register(healthRoutes);
+  const auth: AuthOptions = {
+    sessionSecret: opts.auth?.sessionSecret ?? randomBytes(32).toString('hex'),
+    allowedOrigins: opts.auth?.allowedOrigins ?? [DEFAULT_APP_ORIGIN],
+    secureCookies: opts.auth?.secureCookies ?? false,
+  };
+
+  // Everything under /api gets the CSRF check (first, so rejected requests never touch the DB)
+  // and `request.auth` from the session cookie.
   await app.register(
     async (api) => {
+      await api.register(csrfPlugin, { allowedOrigins: auth.allowedOrigins });
+      await api.register(sessionPlugin, {
+        secret: auth.sessionSecret,
+        secureCookies: auth.secureCookies,
+      });
+      const rateLimits = opts.rateLimits ?? DEFAULT_RATE_LIMITS;
+      if (rateLimits) {
+        // Opt-in per route (`config.rateLimit`); 429s use the standard error shape.
+        await api.register(rateLimit, {
+          global: false,
+          errorResponseBuilder: (_request, context) =>
+            new AppError(429, 'RATE_LIMITED', `Too many requests. Try again in ${context.after}.`),
+        });
+      }
       await api.register(healthRoutes);
+      await api.register(authRoutes, { rateLimits });
+      for (const plugin of opts.apiPlugins ?? []) await api.register(plugin);
     },
     { prefix: '/api' },
   );

@@ -64,13 +64,16 @@ pnpm --filter @mathscript/api start   # run without watch
 curl localhost:3000/health            # {"ok":true}
 ```
 
-| Variable       | Default       | Notes                                                     |
-| -------------- | ------------- | --------------------------------------------------------- |
-| `DATABASE_URL` | (required)    | Postgres connection URL                                   |
-| `NODE_ENV`     | `development` | `development` \| `test` \| `production`                   |
-| `PORT`         | `3000`        |                                                           |
-| `HOST`         | `127.0.0.1`   |                                                           |
-| `LOG_LEVEL`    | `info`        | pino level; logs are pretty-printed in `development` only |
+| Variable         | Default                 | Notes                                                                                                     |
+| ---------------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`   | (required)              | Postgres connection URL                                                                                   |
+| `NODE_ENV`       | `development`           | `development` \| `test` \| `production`                                                                   |
+| `PORT`           | `3000`                  |                                                                                                           |
+| `HOST`           | `127.0.0.1`             |                                                                                                           |
+| `LOG_LEVEL`      | `info`                  | pino level; logs are pretty-printed in `development` only                                                 |
+| `SESSION_SECRET` | dev-only value          | Signs the session cookie; at least 32 characters. **Required in production**                              |
+| `APP_ORIGIN`     | `http://localhost:5173` | Comma-separated browser origins allowed to send non-GET requests (CSRF check). **Required in production** |
+| `TRUST_PROXY`    | off                     | `true`, or a list of proxy addresses/CIDRs, when behind a reverse proxy (so rate limits see client IPs)   |
 
 Routes are mounted under `/api` (the web dev proxy forwards `/api`). The health check is served at both `/health` and
 `/api/health`.
@@ -92,6 +95,36 @@ same shape. `details` is present for validation errors (a list of `{ path, messa
 
 Each request gets an ID (a well-formed incoming `x-request-id` header is reused, otherwise a UUID), which appears as
 `reqId` in the logs and is echoed in the `x-request-id` response header.
+
+### Authentication
+
+Sessions are a signed, httpOnly cookie (`ms_session`, `SameSite=Lax`, `Secure` in production). The database stores
+only a SHA-256 hash of the token (`sessions` table). Adult sessions last 7 days; student sessions last 1 day and stop
+working as soon as the class is archived or the student's enrollment ends. Every non-GET request under `/api` must
+come from an allowed `APP_ORIGIN` (checked via `Origin`/`Referer`), otherwise `403 CSRF_ORIGIN_MISMATCH`.
+
+| Route                          | Notes                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `POST /api/auth/register`      | Teacher or parent sign-up; teachers must accept the current terms version |
+| `POST /api/auth/login`         | Email + password (adults); `401 INVALID_CREDENTIALS`                      |
+| `POST /api/auth/student-login` | Class code + student code; `401 INVALID_STUDENT_CODES`                    |
+| `POST /api/auth/logout`        | `204`; ends the session                                                   |
+| `GET /api/auth/me`             | `{ auth: … }`, or `{ auth: null }` when signed out                        |
+
+Rate limits (per IP): 10 requests/min on adult login and register, 60/min on student login (a whole classroom
+shares one IP). On top of that, failed attempts are limited to 10 per 5 minutes per class code and 10 per 15 minutes
+per email (`429 TOO_MANY_ATTEMPTS`). The failure counters are in memory, so they apply per API instance.
+
+Route guards live in `apps/api/src/auth/permissions.ts` (`requireRole`, `requireStudentAccess`,
+`requireClassManager`, …): `401` when signed out, `403` when signed in without access. Admins pass every check, and
+admin access to someone else's data is logged.
+
+Admin accounts can't be registered through the API. Create one from the command line (prints a generated password
+once):
+
+```sh
+pnpm --filter @mathscript/api admin:create --email ops@example.com --name "Ops Admin"
+```
 
 ## Database migrations & tests
 
@@ -153,6 +186,13 @@ pnpm --filter @mathscript/web preview # serve the production build
 ```
 
 The home page calls `/api/health` and shows "API OK" when the API is reachable.
+
+| Path                                        | Page                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| `/login`                                    | Adult sign-in (teacher, parent, admin)                                |
+| `/register`                                 | Teacher or parent sign-up                                             |
+| `/student/login`                            | Student sign-in (the class code is remembered on the device)          |
+| `/teacher`, `/parent`, `/admin`, `/student` | Role home pages; signed-out visitors are sent to the right login page |
 
 ## CI
 
