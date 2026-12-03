@@ -100,7 +100,7 @@ describe('syncCatalog (T4.3)', () => {
         name: 'standards.yaml',
         text: STANDARDS.text
           .replace('Count to 100.', 'Count to 100 by ones and tens.')
-          .replace(/\n        - code: K\.CC\.A\.2\n          description: Count on\.\n/, '\n'),
+          .replace(/\n {8}- code: K\.CC\.A\.2\n {10}description: Count on\.\n/, '\n'),
       },
       { name: 'grade-k.yaml', text: skill('a', 10) },
     ]);
