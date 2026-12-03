@@ -96,8 +96,12 @@ kindergarten: CC, then OA, then NBT) so the tree reads naturally.
   `prerequisites form a cycle: a → c → b → a`.
 - Every skill names a generator or is `status: pending`.
 
-All problems are reported at once, each with its file and slug. Generator keys aren't yet checked
-against the generator registry; that check arrives with the generator framework (Phase 5).
+- Every active skill's generator exists in the generator registry
+  (`packages/generators/src/generators/index.ts`). A key that's spelled wrong, or a generator
+  that hasn't been written, fails `pnpm catalog:check` and CI.
+
+All problems are reported at once, each with its file and slug. To add a generator, see
+[writing-a-generator.md](writing-a-generator.md).
 
 ## Syncing to the database
 

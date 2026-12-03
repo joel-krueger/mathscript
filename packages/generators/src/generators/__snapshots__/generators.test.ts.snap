@@ -1,0 +1,30 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`add-within-10 (T5.6) > a pinned seed keeps making the same problem (bump version if this changes) 1`] = `
+{
+  "answer": {
+    "type": "integer",
+    "value": 7,
+  },
+  "explanation": [
+    {
+      "type": "text",
+      "value": "Start at 3 and count up to 10. You count 7 more.",
+    },
+    {
+      "latex": "3 + 7 = 10",
+      "type": "math",
+    },
+  ],
+  "prompt": [
+    {
+      "type": "text",
+      "value": "What number is missing?",
+    },
+    {
+      "latex": "3 + \\square = 10",
+      "type": "math",
+    },
+  ],
+}
+`;

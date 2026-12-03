@@ -219,6 +219,7 @@ The home page calls `/api/health` and shows "API OK" when the API is reachable.
 | `/teacher/classes/:classId`                 | Class roster: add/edit/remove, parent invites, moves, transfers, new year |
 | `/teacher/classes/:classId/cards`           | Printable login cards                                                     |
 | `/parent/add-child`                         | Redeem a parent invite code                                               |
+| `/dev/generators`                           | Generator playground (development builds only)                            |
 
 ## Skill catalog
 
@@ -227,6 +228,14 @@ Standards and skills live as YAML in `packages/curriculum/catalog/`; see
 the Domain → Cluster → Standard → Skill tree and `GET /api/skills/:id` one skill with its prerequisites (both need a
 signed-in user). The web app's `/skills` page shows the catalog with the reusable `SkillBrowser` component
 (`apps/web/src/skills/`), including its select mode.
+
+## Problem generators
+
+`packages/generators` turns a seed and a difficulty (1–3) into a problem: prompt parts (text, KaTeX math, visuals
+described as data), an answer spec, and an explanation. `checkAnswer(spec, response)` grades typed answers for every
+answer type from whole numbers to algebraic expressions. The web app draws problems with `<ProblemView>`
+(`apps/web/src/problems/`). Try generators at <http://localhost:5173/dev/generators> while `pnpm dev:web` runs; to
+add one, see [docs/writing-a-generator.md](./docs/writing-a-generator.md).
 
 ## CI
 

@@ -135,8 +135,16 @@ function parseYamlFile(file: CatalogFile, issues: string[]): unknown {
   }
 }
 
+export interface ParseOptions {
+  /**
+   * Generator keys that exist (T5.7). When given, every active skill's generator must be one of
+   * them. loadCatalog passes the registry's keys.
+   */
+  generatorKeys?: ReadonlySet<string>;
+}
+
 /** Parses and validates the catalog. Throws a CatalogError listing every problem found. */
-export function parseCatalog(files: CatalogFile[]): Catalog {
+export function parseCatalog(files: CatalogFile[], options: ParseOptions = {}): Catalog {
   const issues: string[] = [];
   const standards: CatalogStandard[] = [];
   const skills: CatalogSkill[] = [];
@@ -228,6 +236,16 @@ export function parseCatalog(files: CatalogFile[]): Catalog {
 
       if (!s.generator && s.status !== 'pending') {
         issues.push(`${at}: name a generator, or mark it "status: pending"`);
+      }
+      if (
+        s.generator &&
+        s.status !== 'pending' &&
+        options.generatorKeys &&
+        !options.generatorKeys.has(s.generator)
+      ) {
+        issues.push(
+          `${at}: generator "${s.generator}" doesn't exist in packages/generators (add it to ALL_GENERATORS, or mark the skill "status: pending")`,
+        );
       }
       const prerequisites = s.prerequisites ?? [];
       if (new Set(prerequisites).size !== prerequisites.length) {

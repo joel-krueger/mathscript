@@ -538,6 +538,8 @@ Done when, for each: the validator passes, and every skill either names a genera
 
 ### Phase 5: Generator framework
 
+> Status (2026-12-03): done — T5.1–T5.10, T5.3b, T5.11 a–c, T5.12 and the five M3 generators. T5.11 d–l and G-tasks stay in the backlog. Generator keys are per skill; `generateSet` rerolls repeats with `deriveSeed(itemSeed, attempt)`.
+
 **T5.1 Seeded random number utility**
 - Depends on: T0.6
 - Do: in `packages/shared`:

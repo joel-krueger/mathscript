@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listGenerators } from '@mathscript/generators';
 import { parseCatalog, type Catalog, type CatalogFile } from './catalog.js';
 
 /** packages/curriculum/catalog */
@@ -14,7 +15,13 @@ export function readCatalogFiles(dir = CATALOG_DIR): CatalogFile[] {
     .map((name) => ({ name, text: readFileSync(join(dir, name), 'utf8') }));
 }
 
-/** Loads and validates the catalog from disk. Throws a CatalogError on any problem. */
+/** The keys of every registered generator. */
+export const registeredGeneratorKeys = () => new Set(listGenerators().map((g) => g.key));
+
+/**
+ * Loads and validates the catalog from disk, including that each active skill's generator exists.
+ * Throws a CatalogError on any problem.
+ */
 export function loadCatalog(dir = CATALOG_DIR): Catalog {
-  return parseCatalog(readCatalogFiles(dir));
+  return parseCatalog(readCatalogFiles(dir), { generatorKeys: registeredGeneratorKeys() });
 }
