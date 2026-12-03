@@ -11,8 +11,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@mathscript/generators": "workspace:*",
     "@mathscript/shared": "workspace:*",
     "@tanstack/react-query": "^5.104.1",
+    "katex": "^0.19.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router": "^7.18.4"

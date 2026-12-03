@@ -193,6 +193,33 @@ describe('parseCatalog', () => {
   });
 });
 
+describe('generator keys (T5.7)', () => {
+  const files = [
+    standards,
+    gradeK(
+      [
+        skill('count-to-10', '  generator: count-to-10\n', 10),
+        skill('count-on', '  generator: not-written-yet\n  status: pending\n', 20),
+      ].join('\n'),
+    ),
+  ];
+
+  it('an active skill whose generator isn’t registered fails', () => {
+    expect(() => parseCatalog(files, { generatorKeys: new Set() })).toThrow(CatalogError);
+    try {
+      parseCatalog(files, { generatorKeys: new Set() });
+    } catch (err) {
+      expect((err as CatalogError).issues).toEqual([
+        expect.stringMatching(/skill "count-to-10".*generator "count-to-10" doesn't exist/),
+      ]);
+    }
+  });
+
+  it('passes when the generator exists; pending skills aren’t checked', () => {
+    expect(() => parseCatalog(files, { generatorKeys: new Set(['count-to-10']) })).not.toThrow();
+  });
+});
+
 describe('the real catalog', () => {
   const catalog = loadCatalog();
 

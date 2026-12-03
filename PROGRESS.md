@@ -86,8 +86,30 @@ Verification: lint, format, typecheck, build pass; 303 tests pass; Chromium smok
 
 Notes: generator keys are per skill (no parameters column); the validator will check them against the generator registry once it exists (Phase 5). Standard descriptions are plain-language summaries, not the official text. Content C2–C9 (grades 1–8) remains in the backlog.
 
-## Next up: Phase 5 — Generator framework
-Ready to start: T5.1. The five M3 generators must use the keys above.
+## Phase 5 — Generator framework ✅ complete (2026-12-03)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T5.1 | Seeded RNG | ✅ | `packages/shared/src/rng.ts`: mulberry32 `createRng`, `deriveSeed` (stays in 0…2^31−1), `randomSeed`; a pinned-sequence test guards against drift |
+| T5.2 | Generator interface and registry | ✅ | `defineGenerator`, `problemSchema`; registry rejects duplicate keys; generators listed in `src/generators/index.ts` |
+| T5.3 | Answer checking (K–5) | ✅ | `checkAnswer` → `correct` / `incorrect` (optional hint, e.g. simplest form) / `invalid` (unreadable; doesn't count as wrong). Multiple-choice responses are the option text. `formatAnswer` gives the typed form |
+| T5.3b | Answer checking (6–8) | ✅ | Mixed numbers, ratios, percents, coordinates, expressions (equivalence by evaluating at fixed sample points), equation solutions, inequalities (either side). ~100 table cases |
+| T5.4 | Prompt and visual schemas | ✅ | Zod discriminated unions; visuals are data. Scattered objects carry a `layoutSeed` so the picture is fixed |
+| T5.5 | Test kit | ✅ | `checkGenerator`: 500 seeds × 3 difficulties for determinism, schema, JSON round-trip, own answer accepted, ≤10% repeats in 10-problem sets (`generateSet` rerolls repeats), plus per-generator constraints |
+| T5.6 | Reference generator | ✅ | `add-within-10`, heavily commented; pinned-seed snapshot |
+| T5.7 | Catalog ↔ registry check | ✅ | `loadCatalog` fails when an active skill's generator isn't registered (CI via `catalog:check`) |
+| T5.8 | Distractors | ✅ | `makeDistractors` with off-by-one/ten, reversed digits, operation swap, forgot-to-regroup |
+| T5.9 | Word templates | ✅ | Varied names, nouns with real plurals, `fill()` that throws on a missing variable |
+| T5.10 | `<ProblemView>` | ✅ | Text, KaTeX (`throwOnError: false`, `trust: false`), visuals; placeholder for unknown kinds |
+| T5.11a–c | Visuals | ✅ | Countable objects (line, rows of 5, scattered, crossed out), number line, ten-frame, base-ten blocks; SVG with dark outlines for print and aria-labels |
+| T5.11d–l | Visuals | ⏳ backlog | Built with the generators that need them |
+| T5.12 | Dev playground | ✅ | `/dev/generators`: generator, seed, difficulty, next/random seed, answer, explanation, try-an-answer, JSON. Lazy and only in dev builds (not in the production bundle) |
+| M3 gens | Kindergarten generators | ✅ | `count-objects-to-10`, `compare-numbers-to-10`, `add-within-5`, `subtract-within-5`, `add-within-10`; all pass the kit |
+
+Notes: generator backlog G1–G34 (other than the five M3 generators) and visuals d–l remain in the backlog. See `docs/writing-a-generator.md`.
+
+## Next up: Phase 6 — Mastery engine
+Ready to start: T6.1.
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

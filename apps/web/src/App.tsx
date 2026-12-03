@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router';
 import { useAuth, useLogout } from './auth/auth';
 import { RequireRole } from './auth/RequireRole';
@@ -13,6 +14,15 @@ import { NotFoundPage } from './routes/NotFoundPage';
 import { RegisterPage } from './routes/RegisterPage';
 import { SkillCatalogPage } from './routes/SkillCatalogPage';
 import { StudentLoginPage } from './routes/StudentLoginPage';
+import { Loading } from './components/ui';
+
+// T5.12: the generator playground exists only in development builds. In a production build
+// `import.meta.env.DEV` is false, so the route and its lazy import are dropped.
+const GeneratorPlayground = import.meta.env.DEV
+  ? lazy(() =>
+      import('./dev/GeneratorPlayground').then((m) => ({ default: m.GeneratorPlayground })),
+    )
+  : null;
 
 /** Header account area: the adult's name and "Sign out", or a "Sign in" link. */
 function AccountMenu() {
@@ -127,6 +137,16 @@ export function AppRoutes() {
               </RequireRole>
             }
           />
+          {GeneratorPlayground ? (
+            <Route
+              path="/dev/generators"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <GeneratorPlayground />
+                </Suspense>
+              }
+            />
+          ) : null}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
