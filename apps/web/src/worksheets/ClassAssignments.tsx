@@ -51,6 +51,16 @@ export function ClassAssignments({ classId, locked }: { classId: string; locked:
                   <p className="text-sm text-slate-600">
                     {done} of {a.worksheets.length} done
                   </p>
+                  {a.mode === 'paper' ? (
+                    <p className="mt-1 flex flex-wrap gap-x-4 text-sm font-semibold text-indigo-700">
+                      <Link to={`/print/batch/${a.batchId}`} className="hover:underline">
+                        Print all
+                      </Link>
+                      <Link to={`/print/batch/${a.batchId}/key`} className="hover:underline">
+                        Answer keys
+                      </Link>
+                    </p>
+                  ) : null}
                 </div>
                 {open && !locked ? (
                   confirming === a.batchId ? (
@@ -91,9 +101,18 @@ export function ClassAssignments({ classId, locked }: { classId: string; locked:
                     >
                       {w.student.firstName} {w.student.lastInitial}.
                     </Link>
-                    <span className="text-sm text-slate-600">
+                    <span className="flex items-center gap-3 text-sm text-slate-600">
                       {STATUS_LABEL[w.status]}
                       {w.answered ? ` · ${w.correct}/${w.answered} right` : ''}
+                      {a.mode === 'paper' && w.status !== 'completed' ? (
+                        <Link
+                          to={`/results/${w.worksheetId}`}
+                          className="font-semibold text-indigo-700 hover:underline"
+                          aria-label={`Enter results for ${w.student.firstName} ${w.student.lastInitial}.`}
+                        >
+                          Enter results
+                        </Link>
+                      ) : null}
                     </span>
                   </li>
                 ))}

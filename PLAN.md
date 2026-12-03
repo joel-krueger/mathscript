@@ -865,6 +865,8 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 ### Phase 9: Paper worksheets
 
+> Status (2026-12-03): T9.1–T9.4 done; T9.5 (optional server-side PDF) not built. Parents enter paper results only for worksheets a parent made; teachers grade their own paper assignments.
+
 **T9.1 Printable worksheet page**
 - Depends on: T5.10, T7.3a
 - Do: `/print/worksheets/:id`, a print-CSS layout with:

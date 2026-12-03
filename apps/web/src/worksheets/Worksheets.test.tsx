@@ -227,6 +227,7 @@ describe('worksheet review (T7.11)', () => {
       answered: 1,
       correct: 0,
       student: { id: 's1', firstName: 'Amara', lastInitial: 'O' },
+      createdByRole: 'teacher',
       items: [
         {
           id: 'i1',
