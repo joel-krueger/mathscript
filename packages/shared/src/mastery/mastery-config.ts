@@ -12,8 +12,11 @@ export const MASTERY_CONFIG = {
   masteredScore: 0.85,
   /** …and the student has answered at least this many problems on it (so luck can't master it). */
   masteredMinAttempts: 8,
-  /** A mastered skill whose score falls below this needs review: it goes back into practice. */
-  needsReviewScore: 0.7,
+  /**
+   * Wrong reviews in a row before a mastered skill goes back into practice (needs_review). One
+   * slip only brings the next review closer; a correct review resets the count.
+   */
+  reviewMissesBeforeRelearn: 2,
 
   /** Days from mastering a skill to its first review. Also where a wrong review restarts. */
   firstReviewDays: 2,

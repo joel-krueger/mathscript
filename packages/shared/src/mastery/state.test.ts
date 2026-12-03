@@ -30,7 +30,7 @@ describe('mastery config (T6.1)', () => {
       scoreAlpha: 0.3,
       masteredScore: 0.85,
       masteredMinAttempts: 8,
-      needsReviewScore: 0.7,
+      reviewMissesBeforeRelearn: 2,
       firstReviewDays: 2,
       maxReviewDays: 60,
     });
@@ -130,22 +130,34 @@ const rows: Row[] = [
     { reviewIntervalDays: 60, nextReviewAt: addDays(now, 60) },
   ],
   [
-    'a wrong review that keeps the score ≥ 0.70 restarts at 2 days',
-    mastered({ masteryScore: 1, reviewIntervalDays: 16 }),
-    { isCorrect: false, isReview: true },
-    { status: 'mastered', masteryScore: 0.7, reviewIntervalDays: 2, nextReviewAt: addDays(now, 2) },
-  ],
-  [
-    'a wrong review below 0.70: needs_review, schedule cleared',
+    'a first wrong review keeps it mastered and restarts at 2 days',
     mastered({ masteryScore: 0.9, reviewIntervalDays: 16 }),
     { isCorrect: false, isReview: true },
     {
-      status: 'needs_review',
+      status: 'mastered',
       masteryScore: 0.63,
+      reviewMisses: 1,
+      reviewIntervalDays: 2,
+      nextReviewAt: addDays(now, 2),
+    },
+  ],
+  [
+    'a second wrong review in a row: needs_review, schedule cleared',
+    mastered({ reviewMisses: 1 }),
+    { isCorrect: false, isReview: true },
+    {
+      status: 'needs_review',
+      reviewMisses: 0,
       reviewIntervalDays: null,
       nextReviewAt: null,
       masteredAt: T0,
     },
+  ],
+  [
+    'a correct review resets the miss count',
+    mastered({ reviewMisses: 1 }),
+    { isCorrect: true, isReview: true },
+    { status: 'mastered', reviewMisses: 0, reviewIntervalDays: 4 },
   ],
   [
     'a warm-up on a mastered skill leaves the schedule alone',
@@ -154,10 +166,10 @@ const rows: Row[] = [
     { status: 'mastered', reviewIntervalDays: 2, nextReviewAt: addDays(T0, 2) },
   ],
   [
-    'a wrong warm-up below 0.70 still means needs_review',
+    'wrong warm-ups never change the status or schedule',
     mastered({ masteryScore: 0.75 }),
     { isCorrect: false },
-    { status: 'needs_review', nextReviewAt: null },
+    { status: 'mastered', masteryScore: 0.525, reviewMisses: 0, nextReviewAt: addDays(T0, 2) },
   ],
   [
     'needs_review stays until the score is back up',
@@ -210,23 +222,25 @@ describe('updateSkillState (T6.2, T6.3)', () => {
       clock = s.nextReviewAt!; // jump to the next due review
       if (clock > end) break;
       reviews++;
-      // The 4th review is answered wrong.
-      s = updateSkillState(s, { isCorrect: reviews !== 4, isReview: true }, clock);
+      // The 2nd review slips once; the 4th and 5th are both wrong.
+      s = updateSkillState(s, { isCorrect: ![2, 4, 5].includes(reviews), isReview: true }, clock);
       log.push(s.status === 'mastered' ? `${s.reviewIntervalDays}d` : s.status);
       expect(s.reviewIntervalDays ?? 0).toBeLessThanOrEqual(60);
     }
-    // Intervals double from 2 days; a single wrong review sends the skill back to practice
-    // (×0.7 takes any score under 1 below 0.70), then reviews restart at 2 days.
+    // Intervals double from 2 days. One slip restarts at 2 days but keeps the skill mastered;
+    // two wrong reviews in a row send it back to practice until it's mastered again.
     expect(log).toEqual([
+      '4d', // review 1
+      '2d', // review 2 slips: still mastered, back to 2 days
       '4d',
-      '8d',
-      '16d',
-      'needs_review',
+      '2d', // review 4 wrong: first miss
+      'needs_review', // review 5 wrong: second miss in a row
       're-mastered',
       '4d',
       '8d',
       '16d',
       '32d',
+      '60d', // capped
     ]);
     expect(s.status).toBe('mastered');
     expect(s.nextReviewAt!.getTime() - s.lastPracticedAt!.getTime()).toBe(
@@ -234,9 +248,11 @@ describe('updateSkillState (T6.2, T6.3)', () => {
     );
   });
 
-  it('a student who keeps failing reviews falls back to needs_review', () => {
+  it('two wrong reviews in a row send the skill back; one slip doesn’t', () => {
     let s = mastered({ masteryScore: 0.86 });
     s = updateSkillState(s, { isCorrect: false, isReview: true }, now);
+    expect(s.status).toBe('mastered');
+    s = updateSkillState(s, { isCorrect: false, isReview: true }, addDays(now, 2));
     expect(s.status).toBe('needs_review');
   });
 });

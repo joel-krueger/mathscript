@@ -206,6 +206,7 @@ function toState(row: StateRow): SkillState {
     masteredAt: row.masteredAt,
     nextReviewAt: row.nextReviewAt,
     reviewIntervalDays: row.reviewIntervalDays,
+    reviewMisses: row.reviewMisses,
     lessonViewedAt: row.lessonViewedAt,
   };
 }

@@ -362,7 +362,7 @@ enum SkillMasteryStatus {
 
 /// One student's mastery of one skill. Updated by the mastery engine (T6.2-T6.5) on every attempt.
 /// CHECK: mastery_score 0-1; counts non-negative; correct and wrong_streak <= attempts;
-///        review_interval_days positive when set.
+///        review_interval_days positive when set; review_misses non-negative.
 model StudentSkillState {
   studentId          String             @map("student_id") @db.Uuid
   skillId            String             @map("skill_id") @db.Uuid
@@ -375,6 +375,8 @@ model StudentSkillState {
   masteredAt         DateTime?          @map("mastered_at") @db.Timestamptz(3)
   nextReviewAt       DateTime?          @map("next_review_at") @db.Timestamptz(3)
   reviewIntervalDays Int?               @map("review_interval_days")
+  /// Wrong reviews in a row while mastered; the second sends the skill back to practice.
+  reviewMisses       Int                @default(0) @map("review_misses")
   lessonViewedAt     DateTime?          @map("lesson_viewed_at") @db.Timestamptz(3)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 

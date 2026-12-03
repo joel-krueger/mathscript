@@ -114,7 +114,7 @@ Notes: generator backlog G1–G34 (other than the five M3 generators) and visual
 |---|---|---|---|
 | T6.1 | Mastery config | ✅ | `packages/shared/src/mastery/mastery-config.ts`, every threshold documented |
 | T6.2 | `updateSkillState` | ✅ | Pure; table-driven tests for every transition, the first answer, and exactly-at-threshold |
-| T6.3 | Spaced review | ✅ | Only review items move the schedule: correct doubles (max 60 days); wrong restarts at 2 days, or `needs_review` below 0.70. 3-month fake-clock simulation |
+| T6.3 | Spaced review | ✅ | Only review items move the schedule: correct doubles (max 60 days); a wrong review restarts at 2 days, and a second wrong review in a row means `needs_review` (`review_misses` column). 3-month fake-clock simulation |
 | T6.4 | Struggle detection | ✅ | Lesson once per run of 3 wrong; flag after the lesson (3 wrong of the next 5, or <50% of the last 10 over 2+ days in the class's time zone); never while a flag is unresolved or from answers before the last flag; parent-graded paper ignored |
 | T6.5 | `recordAttempt` | ✅ | `apps/api/src/mastery/`: check → insert attempt → lock and update state → struggle → flag, in one transaction. Unreadable answers aren't stored; a second answer to an item is a 409; concurrent answers are serialized per skill |
 | T6.6 | Frontier | ✅ | Pending/inactive prerequisites count as satisfied when their own prerequisites are; `needs_review` stays on the frontier but satisfies later skills; next grade up when all is mastered |
@@ -122,7 +122,7 @@ Notes: generator backlog G1–G34 (other than the five M3 generators) and visual
 | T6.8 | Placement | 🟡 partial | Pure parts done (`pickPlacementSkills`, `inferPlacementMastery`, low/on-grade/high fixtures). Building the worksheet and writing states needs T7.3b |
 
 Notes:
-- With the section 3 numbers, one wrong review multiplies the score by 0.7, so it sends any skill whose score is under 1.0 back to `needs_review`. The rule "a wrong review keeps it mastered if the score stays ≥ 0.70" almost never applies. Kept as specified; worth tuning (e.g. a smaller drop for reviews) once there's real data.
+- Review rule changed (decided 2026-12-03): with the 0.3 score weight, one wrong review took almost any score below 0.70, so a single slip sent a mastered skill back. Now it takes two wrong reviews in a row; warm-ups never change a mastered skill's status. PLAN section 3 is updated.
 - Lessons are shown only for interactive answers; paper answers entered by a teacher count toward flags but don't record `lesson_viewed_at`.
 - No API routes yet: worksheets (Phase 7) will call `recordAttempt` and the frontier and due-review functions.
 

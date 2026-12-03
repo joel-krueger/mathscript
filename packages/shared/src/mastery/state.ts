@@ -18,6 +18,8 @@ export interface SkillState {
   masteredAt: Date | null;
   nextReviewAt: Date | null;
   reviewIntervalDays: number | null;
+  /** Wrong reviews in a row while mastered. */
+  reviewMisses: number;
   lessonViewedAt: Date | null;
 }
 
@@ -37,6 +39,7 @@ export const initialSkillState = (): SkillState => ({
   masteredAt: null,
   nextReviewAt: null,
   reviewIntervalDays: null,
+  reviewMisses: 0,
   lessonViewedAt: null,
 });
 
@@ -56,13 +59,12 @@ export function nextScore(
  *   not_started → learning            on the first answer
  *   learning / needs_review → mastered when score ≥ 0.85 and attempts ≥ 8; first review in 2 days
  *   mastered → mastered               a correct review doubles the interval (max 60 days)
- *   mastered → mastered               a wrong review with the score still ≥ 0.70 restarts the
- *                                     interval at 2 days
- *   mastered → needs_review           any answer that drops the score below 0.70; the review
- *                                     schedule is cleared and the skill goes back into practice
+ *   mastered → mastered               a first wrong review restarts the interval at 2 days
+ *   mastered → needs_review           a second wrong review in a row; the review schedule is
+ *                                     cleared and the skill goes back into practice
  *
  * Answers on a mastered skill that aren't reviews (warm-ups) change the score and counts but not
- * the schedule.
+ * the status or schedule.
  */
 export function updateSkillState(
   state: SkillState,
@@ -80,17 +82,35 @@ export function updateSkillState(
   };
 
   if (state.status === 'mastered') {
-    if (s.masteryScore < cfg.needsReviewScore) {
-      return { ...s, status: 'needs_review', nextReviewAt: null, reviewIntervalDays: null };
-    }
     if (!attempt.isReview) return s;
-    const interval = attempt.isCorrect
-      ? Math.min(
-          cfg.maxReviewDays,
-          (state.reviewIntervalDays ?? cfg.firstReviewDays) * cfg.reviewGrowth,
-        )
-      : cfg.firstReviewDays;
-    return { ...s, reviewIntervalDays: interval, nextReviewAt: addDays(now, interval) };
+    if (attempt.isCorrect) {
+      const interval = Math.min(
+        cfg.maxReviewDays,
+        (state.reviewIntervalDays ?? cfg.firstReviewDays) * cfg.reviewGrowth,
+      );
+      return {
+        ...s,
+        reviewMisses: 0,
+        reviewIntervalDays: interval,
+        nextReviewAt: addDays(now, interval),
+      };
+    }
+    const misses = state.reviewMisses + 1;
+    if (misses >= cfg.reviewMissesBeforeRelearn) {
+      return {
+        ...s,
+        status: 'needs_review',
+        reviewMisses: 0,
+        nextReviewAt: null,
+        reviewIntervalDays: null,
+      };
+    }
+    return {
+      ...s,
+      reviewMisses: misses,
+      reviewIntervalDays: cfg.firstReviewDays,
+      nextReviewAt: addDays(now, cfg.firstReviewDays),
+    };
   }
 
   if (s.masteryScore >= cfg.masteredScore && s.attempts >= cfg.masteredMinAttempts) {
@@ -98,6 +118,7 @@ export function updateSkillState(
       ...s,
       status: 'mastered',
       masteredAt: now,
+      reviewMisses: 0,
       reviewIntervalDays: cfg.firstReviewDays,
       nextReviewAt: addDays(now, cfg.firstReviewDays),
     };
