@@ -690,7 +690,7 @@ Done when: each is an SVG component with props matching its T5.4 spec, readable 
 
 ### Phase 6: Mastery engine
 
-> Status (2026-12-03): T6.1–T6.7 done. T6.8's pure parts (sampling skills, inferring mastery) are done; the placement worksheet and state writes land with T7.3b. Frontier: a pending prerequisite is satisfied when its own prerequisites are, and `needs_review` satisfies later skills.
+> Status (2026-12-03): T6.1–T6.8 done (the placement worksheet and state writes landed with Phase 7). Frontier: a pending prerequisite is satisfied when its own prerequisites are, and `needs_review` satisfies later skills.
 
 These are pure functions in `packages/shared/src/mastery/`, with no DB access, except T6.5.
 
@@ -748,6 +748,8 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 ---
 
 ### Phase 7: Worksheet engine
+
+> Status (2026-12-03): done — T7.1–T7.11, plus the placement worksheet from T6.8 (built on the first `POST /api/me/practice`, states written on completion, teachers can re-run it). Every worksheet belongs to a class; `studentIds` picks a subset. Student-made practice and placement worksheets stay out of `GET /api/me/worksheets`. The student worksheet player is Phase 8.
 
 **T7.1 Skill-mode builder**
 - Depends on: T5.2, T1.7

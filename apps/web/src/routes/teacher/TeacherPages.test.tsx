@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClassSummary, RosterStudent } from '@mathscript/shared';
 import { apiError, renderApp, stubApi, teacherAuth } from '../../test/harness';
@@ -37,6 +37,16 @@ const ben: RosterStudent = {
   studentCode: '1002',
   parentCount: 0,
 };
+
+/** The page's notice (other cards may briefly show a "Loading…" status too). */
+const notice = () => findNotice();
+function findNotice() {
+  return waitFor(() => {
+    const el = screen.getAllByRole('status').find((s) => s.textContent !== 'Loading…');
+    if (!el) throw new Error('no notice yet');
+    return el;
+  });
+}
 
 function fill(label: string, value: string, scope: HTMLElement = document.body) {
   fireEvent.change(within(scope).getByLabelText(label), { target: { value } });
@@ -88,6 +98,7 @@ describe('class roster (T3.7)', () => {
     'GET /classes/c1': { body: { class: room12 } },
     'GET /classes/c1/students': () => ({ body: { students } }),
     'GET /classes': { body: { classes: [room12] } },
+    'GET /classes/c1/worksheets': { body: { assignments: [] } },
   });
 
   it('shows the class code and the roster with codes', async () => {
@@ -133,9 +144,7 @@ describe('class roster (T3.7)', () => {
 
     fill('Student code', '', form);
     fireEvent.click(within(form).getByRole('button', { name: 'Add student' }));
-    expect((await screen.findByRole('status')).textContent).toContain(
-      'Added Ben O. with code 4321',
-    );
+    expect((await notice()).textContent).toContain('Added Ben O. with code 4321');
     expect(calls.filter((c) => c.method === 'POST').at(-1)?.body).toEqual({
       firstName: 'Ben',
       lastInitial: 'K',
@@ -162,7 +171,7 @@ describe('class roster (T3.7)', () => {
 
     fill('Names, one per line', 'Amara Okafor\nBen Okafor');
     fireEvent.click(screen.getByRole('button', { name: 'Add 2 students' }));
-    expect((await screen.findByRole('status')).textContent).toContain('Added 2 students');
+    expect((await notice()).textContent).toContain('Added 2 students');
   });
 
   it('removing a student asks first', async () => {
@@ -179,7 +188,7 @@ describe('class roster (T3.7)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    expect((await screen.findByRole('status')).textContent).toContain('Removed Amara O.');
+    expect((await notice()).textContent).toContain('Removed Amara O.');
     expect(confirm).toHaveBeenCalledTimes(2);
   });
 
@@ -196,7 +205,7 @@ describe('class roster (T3.7)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderApp('/teacher/classes/c1');
     fireEvent.click(await screen.findByRole('button', { name: 'New class code' }));
-    expect((await screen.findByRole('status')).textContent).toContain('New class code: ZZZ999');
+    expect((await notice()).textContent).toContain('New class code: ZZZ999');
     expect((await screen.findByTestId('class-code')).textContent).toBe('ZZZ999');
   });
 
@@ -263,8 +272,6 @@ describe('parent invites and transfers (T3.8, T3.10)', () => {
     expect(await screen.findByText('That transfer code has already been used.')).toBeTruthy();
     fill('Transfer code', 'GOODCODE');
     fireEvent.click(screen.getByRole('button', { name: 'Add to class' }));
-    expect((await screen.findByRole('status')).textContent).toContain(
-      'Ben O. joined this class with code 7777',
-    );
+    expect((await notice()).textContent).toContain('Ben O. joined this class with code 7777');
   });
 });
