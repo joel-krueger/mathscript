@@ -17,15 +17,17 @@ pnpm install
 
 ## Scripts
 
-| Command             | Description                                   |
-| ------------------- | --------------------------------------------- |
-| `pnpm typecheck`    | Type-check every workspace package            |
-| `pnpm lint`         | Lint the whole repo with ESLint               |
-| `pnpm lint:fix`     | Lint and auto-fix what ESLint can             |
-| `pnpm format`       | Format the whole repo with Prettier           |
-| `pnpm format:check` | Check formatting without writing (used in CI) |
-| `pnpm test`         | Run all Vitest projects once                  |
-| `pnpm test:watch`   | Run Vitest in watch mode                      |
+| Command              | Description                                             |
+| -------------------- | ------------------------------------------------------- |
+| `pnpm typecheck`     | Type-check every workspace package                      |
+| `pnpm lint`          | Lint the whole repo with ESLint                         |
+| `pnpm lint:fix`      | Lint and auto-fix what ESLint can                       |
+| `pnpm format`        | Format the whole repo with Prettier                     |
+| `pnpm format:check`  | Check formatting without writing (used in CI)           |
+| `pnpm test`          | Run all Vitest projects once                            |
+| `pnpm test:watch`    | Run Vitest in watch mode                                |
+| `pnpm catalog:check` | Validate the skill catalog YAML (used in CI)            |
+| `pnpm catalog:sync`  | Copy the skill catalog into `DATABASE_URL` (idempotent) |
 
 ## Local database
 
@@ -180,7 +182,7 @@ schema change.
 
 ### Dev logins
 
-`pnpm db:seed` (also run by `pnpm db:reset`) creates these **development-only** accounts. It refuses to run when
+`pnpm db:seed` (also run by `pnpm db:reset`) syncs the skill catalog and creates these **development-only** accounts. It refuses to run when
 `NODE_ENV=production`.
 
 | Who     | Login                                            | Notes                                          |
@@ -218,11 +220,19 @@ The home page calls `/api/health` and shows "API OK" when the API is reachable.
 | `/teacher/classes/:classId/cards`           | Printable login cards                                                     |
 | `/parent/add-child`                         | Redeem a parent invite code                                               |
 
+## Skill catalog
+
+Standards and skills live as YAML in `packages/curriculum/catalog/`; see
+[docs/curriculum.md](./docs/curriculum.md) for the format and how to add a skill. `GET /api/skills?grade=N` returns
+the Domain → Cluster → Standard → Skill tree and `GET /api/skills/:id` one skill with its prerequisites (both need a
+signed-in user). The web app's `/skills` page shows the catalog with the reusable `SkillBrowser` component
+(`apps/web/src/skills/`), including its select mode.
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `main`. A single job on
 `ubuntu-latest` runs `pnpm install --frozen-lockfile`, Prisma client generation (`db:generate` in `apps/api`, if
-present), then `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, and `pnpm -r --if-present build`.
+present), then `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm catalog:check`, `pnpm test`, and `pnpm -r --if-present build`.
 Superseded runs on the same ref are cancelled.
 
 CI does not use `docker-compose.yml`. Postgres 16 runs as a GitHub Actions service container on `localhost:5432` with

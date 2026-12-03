@@ -22,7 +22,9 @@
     "db:logs": "docker compose logs -f db",
     "db:migrate": "pnpm --filter @mathscript/api db:migrate",
     "db:reset": "pnpm --filter @mathscript/api db:reset",
-    "db:seed": "pnpm --filter @mathscript/api db:seed"
+    "db:seed": "pnpm --filter @mathscript/api db:seed",
+    "catalog:check": "pnpm --filter @mathscript/curriculum catalog:check",
+    "catalog:sync": "pnpm --filter @mathscript/api catalog:sync"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

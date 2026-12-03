@@ -73,8 +73,21 @@ Follow-ups recorded in `PLAN.md`: T3.10 must end old enrollments; T3.11 must del
 
 Verification: lint, format, typecheck, build pass; 303 tests pass; Chromium smoke test against the real API (create class, bulk + single add, invite → parent redeems on phone, login cards incl. print view, student login then class-code regeneration signs them out, new year keeps codes; no overflow on phone).
 
-## Next up: Phase 4 — Skill catalog
-Ready to start: T4.1. Also unblocked: P5 generator framework (T5.1).
+## Phase 4 — Skill catalog ✅ complete (2026-12-03)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T4.1 | Catalog format and docs | ✅ | `standards.yaml` nests domain → cluster → standard (grade from the code prefix); one `grade-*.yaml` per grade; `docs/curriculum.md` |
+| T4.2 | Loader and validator | ✅ | Reports every problem at once with file and slug; unknown fields, duplicate slugs/sort orders, missing standards/prerequisites, cross-grade issues, cycles (shown as a path). `pnpm catalog:check` runs in CI |
+| T4.3 | Sync to database | ✅ | Idempotent (second run writes nothing); removed skills become `inactive`; the whole prerequisite table matches the files; `db:seed` runs it |
+| T4.4 | Skill API | ✅ | Tree ordered by each group's first skill (`sortOrder`); inactive skills left out of the tree |
+| T4.5 | Skill browser | ✅ | Collapsible tree, grade selector, select mode with tri-state group checkboxes (pending skills not selectable); shown on `/skills` |
+| C1 | Kindergarten content | ✅ | 13 standards (CC, OA, NBT), 18 skills; the 5 M3 skills name generators (`count-objects-to-10`, `compare-numbers-to-10`, `add-within-5`, `subtract-within-5`, `add-within-10`), the rest pending |
+
+Notes: generator keys are per skill (no parameters column); the validator will check them against the generator registry once it exists (Phase 5). Standard descriptions are plain-language summaries, not the official text. Content C2–C9 (grades 1–8) remains in the backlog.
+
+## Next up: Phase 5 — Generator framework
+Ready to start: T5.1. The five M3 generators must use the keys above.
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

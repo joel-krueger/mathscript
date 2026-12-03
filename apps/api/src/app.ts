@@ -17,6 +17,7 @@ import { authRoutes } from './routes/auth.js';
 import { classRoutes } from './routes/classes.js';
 import { healthRoutes } from './routes/health.js';
 import { parentRoutes } from './routes/parents.js';
+import { skillRoutes } from './routes/skills.js';
 
 export interface BuildAppOptions {
   /** Passed through to Fastify; `false` disables logging (handy in tests). */
@@ -107,6 +108,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
       await api.register(authRoutes, { rateLimits });
       await api.register(classRoutes, { rateLimits });
       await api.register(parentRoutes, { rateLimits });
+      await api.register(skillRoutes);
       for (const plugin of opts.apiPlugins ?? []) await api.register(plugin);
     },
     { prefix: '/api' },

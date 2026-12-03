@@ -1,0 +1,56 @@
+# Common Core math standards, grouped as domain -> cluster -> standard.
+# Descriptions are short plain-language summaries, not the official text.
+# See docs/curriculum.md for the format.
+
+- domain: Counting and Cardinality
+  code: K.CC
+  clusters:
+    - code: K.CC.A
+      name: Know number names and the count sequence
+      standards:
+        - code: K.CC.A.1
+          description: Count to 100 by ones and by tens.
+        - code: K.CC.A.2
+          description: Count forward starting from any number, not only from 1.
+        - code: K.CC.A.3
+          description: Write numbers from 0 to 20 and use a numeral to show how many objects there are.
+    - code: K.CC.B
+      name: Count to tell the number of objects
+      standards:
+        - code: K.CC.B.4
+          description: Connect counting to how many; the last number said is the total, and each next number is one more.
+        - code: K.CC.B.5
+          description: Count up to 20 objects arranged in a line, array, or circle (up to 10 scattered) to answer "how many?"
+    - code: K.CC.C
+      name: Compare numbers
+      standards:
+        - code: K.CC.C.6
+          description: Tell whether one group of up to 10 objects has more, fewer, or the same number as another.
+        - code: K.CC.C.7
+          description: Compare two numbers from 1 to 10 written as numerals.
+
+- domain: Operations and Algebraic Thinking
+  code: K.OA
+  clusters:
+    - code: K.OA.A
+      name: Understand addition as putting together and subtraction as taking apart
+      standards:
+        - code: K.OA.A.1
+          description: Show addition and subtraction with objects, fingers, drawings, sounds, acting out, or expressions.
+        - code: K.OA.A.2
+          description: Solve addition and subtraction word problems within 10.
+        - code: K.OA.A.3
+          description: Break apart numbers up to 10 into pairs in more than one way.
+        - code: K.OA.A.4
+          description: For any number from 1 to 9, find the number that makes 10 when added to it.
+        - code: K.OA.A.5
+          description: Add and subtract within 5 fluently.
+
+- domain: Number and Operations in Base Ten
+  code: K.NBT
+  clusters:
+    - code: K.NBT.A
+      name: Work with numbers 11-19 to build a foundation for place value
+      standards:
+        - code: K.NBT.A.1
+          description: Show numbers from 11 to 19 as ten ones and some more ones.
