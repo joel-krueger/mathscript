@@ -14,11 +14,13 @@
     "db:deploy": "prisma migrate deploy",
     "db:reset": "prisma migrate reset --force",
     "db:seed": "tsx prisma/seed.ts",
-    "admin:create": "tsx src/cli/create-admin.ts"
+    "admin:create": "tsx src/cli/create-admin.ts",
+    "catalog:sync": "tsx src/cli/catalog-sync.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^11.3.0",
+    "@mathscript/curriculum": "workspace:*",
     "@mathscript/shared": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "7.10.0",

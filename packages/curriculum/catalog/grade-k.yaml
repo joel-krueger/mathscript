@@ -1,0 +1,129 @@
+# Kindergarten skills (content task C1). See docs/curriculum.md for the format.
+# sortOrder sets the order within the grade; it also orders domains, clusters, and standards in the
+# skill browser (each sorts by its first skill), so keep domains in Common Core order.
+
+# Counting and Cardinality
+- slug: count-to-100
+  standard: K.CC.A.1
+  name: Count to 100 by ones
+  sortOrder: 10
+  status: pending
+
+- slug: count-by-tens-to-100
+  standard: K.CC.A.1
+  name: Count to 100 by tens
+  sortOrder: 20
+  status: pending
+  prerequisites: [count-to-100]
+
+- slug: count-on-from-a-number
+  standard: K.CC.A.2
+  name: Count on from a given number
+  sortOrder: 30
+  status: pending
+  prerequisites: [count-to-100]
+
+- slug: write-numbers-to-20
+  standard: K.CC.A.3
+  name: Write numbers 0 to 20
+  sortOrder: 40
+  status: pending
+
+- slug: one-more
+  standard: K.CC.B.4
+  name: One more
+  sortOrder: 50
+  status: pending
+  prerequisites: [count-objects-to-10]
+
+- slug: count-objects-to-10
+  standard: K.CC.B.5
+  name: Count objects to 10
+  sortOrder: 60
+  generator: count-objects-to-10
+
+- slug: count-objects-to-20
+  standard: K.CC.B.5
+  name: Count objects to 20
+  sortOrder: 70
+  status: pending
+  prerequisites: [count-objects-to-10]
+
+- slug: compare-groups-to-10
+  standard: K.CC.C.6
+  name: Compare groups of objects
+  sortOrder: 80
+  status: pending
+  prerequisites: [count-objects-to-10]
+
+- slug: compare-numbers-to-10
+  standard: K.CC.C.7
+  name: Compare numbers to 10
+  sortOrder: 90
+  generator: compare-numbers-to-10
+  prerequisites: [count-objects-to-10]
+
+# Operations and Algebraic Thinking
+- slug: show-addition-and-subtraction
+  standard: K.OA.A.1
+  name: Show adding and taking away
+  sortOrder: 100
+  status: pending
+  prerequisites: [count-objects-to-10]
+
+- slug: add-within-5
+  standard: K.OA.A.5
+  name: Add within 5
+  sortOrder: 110
+  generator: add-within-5
+  prerequisites: [count-objects-to-10]
+
+- slug: subtract-within-5
+  standard: K.OA.A.5
+  name: Subtract within 5
+  sortOrder: 120
+  generator: subtract-within-5
+  prerequisites: [count-objects-to-10]
+
+- slug: add-within-10
+  standard: K.OA.A.2
+  name: Add within 10
+  sortOrder: 130
+  generator: add-within-10
+  prerequisites: [add-within-5]
+
+- slug: subtract-within-10
+  standard: K.OA.A.2
+  name: Subtract within 10
+  sortOrder: 140
+  status: pending
+  prerequisites: [subtract-within-5]
+
+- slug: word-problems-within-10
+  standard: K.OA.A.2
+  name: Word problems within 10
+  sortOrder: 150
+  status: pending
+  prerequisites: [add-within-10, subtract-within-10]
+
+- slug: break-apart-numbers-to-10
+  standard: K.OA.A.3
+  name: Break apart numbers to 10
+  sortOrder: 160
+  status: pending
+  prerequisites: [add-within-10]
+
+- slug: make-ten
+  standard: K.OA.A.4
+  name: Make 10
+  sortOrder: 170
+  status: pending
+  prerequisites: [break-apart-numbers-to-10]
+
+# Number and Operations in Base Ten
+- slug: teen-numbers-as-ten-and-ones
+  standard: K.NBT.A.1
+  name: Teen numbers as ten and ones
+  sortOrder: 180
+  status: pending
+  prerequisites: [count-objects-to-20]
