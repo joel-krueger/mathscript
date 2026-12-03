@@ -4,11 +4,16 @@ import type { PrismaClient } from '../db.js';
 // T4.3: copy the catalog files into the database. Idempotent: rows that already match are left
 // alone, so a second run reports (and writes) nothing. Skills removed from the files become
 // `inactive`; nothing is ever deleted, because attempts and mastery records refer to skills.
+// T10.1: lessons are versioned. A lesson file's version is created once (rows for a version are
+// rewritten in place if the file changed without a version bump), becomes the skill's active
+// lesson, and every other version of that skill's lesson is switched off. A skill whose file is
+// gone keeps no active lesson.
 
 export interface SyncReport {
   standards: { created: number; updated: number };
   skills: { created: number; updated: number; deactivated: number };
   prerequisites: { added: number; removed: number };
+  lessons: { created: number; updated: number; deactivated: number };
 }
 
 export const totalChanges = (r: SyncReport) =>
@@ -18,13 +23,17 @@ export const totalChanges = (r: SyncReport) =>
   r.skills.updated +
   r.skills.deactivated +
   r.prerequisites.added +
-  r.prerequisites.removed;
+  r.prerequisites.removed +
+  r.lessons.created +
+  r.lessons.updated +
+  r.lessons.deactivated;
 
 export async function syncCatalog(db: PrismaClient, catalog: Catalog): Promise<SyncReport> {
   const report: SyncReport = {
     standards: { created: 0, updated: 0 },
     skills: { created: 0, updated: 0, deactivated: 0 },
     prerequisites: { added: 0, removed: 0 },
+    lessons: { created: 0, updated: 0, deactivated: 0 },
   };
 
   await db.$transaction(
@@ -112,6 +121,50 @@ export async function syncCatalog(db: PrismaClient, catalog: Catalog): Promise<S
       }
       report.prerequisites.added = toAdd.length;
       report.prerequisites.removed = toRemove.length;
+
+      // Lessons, by skill and version.
+      const lessons = await tx.lesson.findMany();
+      const wanted = new Map<string, string>(); // lesson id that should be active, by skill id
+      for (const l of catalog.lessons ?? []) {
+        const skillId = skillIds.get(l.skill);
+        if (!skillId) continue;
+        const data = { title: l.title, contentMd: l.body, exampleSeed: l.exampleSeed };
+        const row = lessons.find((r) => r.skillId === skillId && r.version === l.version);
+        if (!row) {
+          // Switch the old one off first: only one lesson per skill may be active.
+          const off = await tx.lesson.updateMany({
+            where: { skillId, isActive: true },
+            data: { isActive: false },
+          });
+          report.lessons.deactivated += off.count;
+          for (const r of lessons) if (r.skillId === skillId) r.isActive = false;
+          const created = await tx.lesson.create({
+            data: { skillId, version: l.version, ...data },
+          });
+          report.lessons.created++;
+          wanted.set(skillId, created.id);
+        } else {
+          if (differs(row, data)) {
+            await tx.lesson.update({ where: { id: row.id }, data });
+            report.lessons.updated++;
+          }
+          wanted.set(skillId, row.id);
+        }
+      }
+      for (const r of lessons) {
+        if (r.isActive && wanted.get(r.skillId) !== r.id) {
+          await tx.lesson.update({ where: { id: r.id }, data: { isActive: false } });
+          r.isActive = false;
+          report.lessons.deactivated++;
+        }
+      }
+      for (const id of wanted.values()) {
+        const row = lessons.find((r) => r.id === id);
+        if (row && !row.isActive) {
+          await tx.lesson.update({ where: { id }, data: { isActive: true } });
+          report.lessons.updated++;
+        }
+      }
     },
     { timeout: 60_000 },
   );

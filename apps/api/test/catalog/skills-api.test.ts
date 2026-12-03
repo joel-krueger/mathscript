@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadCatalog } from '@mathscript/curriculum';
-import type { SkillDetailResponse, SkillTreeResponse } from '@mathscript/shared';
+import type { LessonResponse, SkillDetailResponse, SkillTreeResponse } from '@mathscript/shared';
 import { syncCatalog } from '../../src/catalog/sync.js';
 import { testDb } from '../helpers/db.js';
 import { buildTestApp, registerAndSignIn, send } from '../helpers/app.js';
@@ -91,5 +91,37 @@ describe('GET /api/skills/:id (T4.4)', () => {
     const missing = '01900000-0000-7000-8000-000000000000';
     expect((await send(app, 'GET', `/api/skills/${missing}`, { cookie })).statusCode).toBe(404);
     expect((await send(app, 'GET', '/api/skills/nope', { cookie })).statusCode).toBe(404);
+  });
+});
+
+describe('GET /api/skills/:id/lesson (T10.2)', () => {
+  const lessonFor = async (slug: string, as = cookie) => {
+    const skill = await db.skill.findUniqueOrThrow({ where: { slug } });
+    return send(app, 'GET', `/api/skills/${skill.id}/lesson`, { cookie: as });
+  };
+
+  it('serves the active lesson with worked examples from the skill’s generator', async () => {
+    const res = await lessonFor('add-within-5');
+    expect(res.statusCode, res.body).toBe(200);
+    const { lesson } = res.json<LessonResponse>();
+    expect(lesson).toMatchObject({ title: 'Adding up to 5', version: 1 });
+    expect(lesson.blocks[0]).toEqual({ type: 'heading', text: 'Putting groups together' });
+    expect(lesson.blocks.some((b) => b.type === 'visual')).toBe(true);
+    const examples = lesson.blocks.filter((b) => b.type === 'example');
+    expect(examples).toHaveLength(2);
+    for (const ex of examples) {
+      expect(ex.prompt.length).toBeGreaterThan(0);
+      expect(ex.answer).toMatch(/^\d+$/);
+    }
+    // The same every time.
+    expect((await lessonFor('add-within-5')).json()).toEqual(res.json());
+  });
+
+  it('is open to any signed-in user; 404 when a skill has no lesson', async () => {
+    const parent = await registerAndSignIn(app, { role: 'parent' });
+    expect((await lessonFor('subtract-within-5', parent)).statusCode).toBe(200);
+    expect((await lessonFor('count-to-100')).statusCode).toBe(404);
+    expect((await send(app, 'GET', '/api/skills/nope/lesson', { cookie })).statusCode).toBe(404);
+    expect((await lessonFor('add-within-5', '')).statusCode).toBe(401);
   });
 });

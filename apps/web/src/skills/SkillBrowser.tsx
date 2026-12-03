@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { gradeLabel, type DomainNode, type SkillNode } from '@mathscript/shared';
 import { GRADE_OPTIONS } from '../classes/options';
@@ -255,6 +256,15 @@ function SkillRow({
       <li className="flex items-center gap-2 py-1 pl-2 text-slate-800">
         <span>{skill.name}</span>
         {pending}
+        {skill.hasLesson ? (
+          <Link
+            to={`/skills/${skill.id}/lesson`}
+            className="shrink-0 text-sm font-semibold text-indigo-600 hover:underline"
+            aria-label={`Lesson: ${skill.name}`}
+          >
+            Lesson
+          </Link>
+        ) : null}
       </li>
     );
   }

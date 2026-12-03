@@ -18,6 +18,7 @@ import { classRoutes } from './routes/classes.js';
 import { healthRoutes } from './routes/health.js';
 import { parentRoutes } from './routes/parents.js';
 import { skillRoutes } from './routes/skills.js';
+import { flagRoutes } from './routes/flags.js';
 import { paperRoutes } from './routes/paper.js';
 import { worksheetRoutes } from './routes/worksheets.js';
 
@@ -113,6 +114,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
       await api.register(skillRoutes);
       await api.register(worksheetRoutes);
       await api.register(paperRoutes);
+      await api.register(flagRoutes);
       for (const plugin of opts.apiPlugins ?? []) await api.register(plugin);
     },
     { prefix: '/api' },

@@ -176,7 +176,21 @@ Notes:
 - The student's list (`GET /api/me/worksheets`) now shows only teacher-assigned work.
 - The site background prints white.
 
-## Next up: Phase 10 — Lessons and intervention
+## Phase 10 — Lessons and intervention ✅ complete (2026-12-03)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T10.1 | Lesson format | ✅ | One Markdown file per skill in `packages/curriculum/lessons/` with front matter (skill, title, version, exampleSeed) and a small body syntax: headings, paragraphs, lists, `**bold**`, `$math$`, ```` ```visual ```` blocks (the generators' own visual JSON) and `::example N`. Documented in `docs/lessons.md`; `catalog:check` validates them. Lessons for the five active Kindergarten skills. `catalog:sync` stores versions (new version → active, older kept and switched off); new `lessons.title` column |
+| T10.2 | Lesson API and viewer | ✅ | `GET /api/skills/:id/lesson` (anyone signed in). Worked examples come from the skill's generator with `deriveSeed(exampleSeed, n)`, so they match the practice problems and are the same every time. `<LessonView>` reveals each example step by step, then the answer. Adults preview lessons from the skill catalog (`/skills/:id/lesson`) |
+| T10.3 | Lesson in the player | ✅ | When an answer comes back with `showLesson`, Next becomes "Let's review!" and opens the lesson in a dialog (focus kept inside, Escape closes, read-aloud); closing goes on to the next problem. A Help button opens the lesson at any time. Checked in the browser: the 3rd wrong answer in a row opens it |
+| T10.4 | Teacher flags API | ✅ | `GET /api/flags` (all of a teacher's classes) and `GET /api/classes/:id/flags`, `?status=open/acknowledged/resolved/unresolved` (default unresolved). `POST /api/flags/:id/acknowledge` (idempotent) and `/resolve` with an optional note; 409 once resolved. Each flag has the student's last 5 wrong answers on the skill with the right answers. Only teachers of a class the student is in now (and admins) |
+| T10.5 | Flag inbox | ✅ | `/teacher/flags`: needs attention / resolved, wrong answers next to the right ones, "Assign easier practice" (10 interactive problems at difficulty 1, then the flag is marked seen), "Mark as seen", resolve with a note. A badge in the header counts new flags |
+
+Notes:
+- Student items now carry `skillId`, and the skill tree has `hasLesson`.
+- The class flag list (`/api/classes/:id/flags`) isn't shown in the web app yet; the inbox uses the teacher-wide list.
+
+## Next up: Phase 11 — Reports and dashboards
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

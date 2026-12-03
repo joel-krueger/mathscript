@@ -10,6 +10,8 @@ import type {
 import { AnswerInput } from '../../answers/AnswerInput';
 import { LoadError, Loading } from '../../components/ui';
 import { errorsFromApi } from '../../lib/forms';
+import { useLesson } from '../../lessons/api';
+import { LessonDialog } from '../../lessons/LessonDialog';
 import { PromptParts } from '../../problems/ProblemView';
 import { canSpeak, speak, speechForElement } from '../../problems/speech';
 import {
@@ -153,6 +155,10 @@ function ItemCard({
   const [shownAt] = useState(() => Date.now());
   const promptRef = useRef<HTMLDivElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  // T10.3: the skill's lesson, if it has one (Help button, and "Let's review!" after a struggle).
+  const hasLesson = Boolean(useLesson(item.skillId).data);
+  const [lessonOpen, setLessonOpen] = useState<'help' | 'review'>();
+  const review = Boolean(feedback?.result.showLesson && hasLesson);
 
   useEffect(() => {
     if (feedback) nextRef.current?.focus();
@@ -179,17 +185,30 @@ function ItemCard({
         <div ref={promptRef} className="min-w-0 grow" data-testid="prompt">
           <PromptParts parts={item.prompt as PromptPart[]} />
         </div>
-        {canSpeak() ? (
-          <button
-            type="button"
-            onClick={() => promptRef.current && speak(speechForElement(promptRef.current))}
-            className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-2xl ring-1 ring-amber-300 hover:bg-amber-200 focus:ring-4 focus:ring-amber-200 focus:outline-none"
-            aria-label="Read aloud"
-            title="Read aloud"
-          >
-            <span aria-hidden="true">🔊</span>
-          </button>
-        ) : null}
+        <div className="flex shrink-0 flex-col gap-2">
+          {canSpeak() ? (
+            <button
+              type="button"
+              onClick={() => promptRef.current && speak(speechForElement(promptRef.current))}
+              className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-2xl ring-1 ring-amber-300 hover:bg-amber-200 focus:ring-4 focus:ring-amber-200 focus:outline-none"
+              aria-label="Read aloud"
+              title="Read aloud"
+            >
+              <span aria-hidden="true">🔊</span>
+            </button>
+          ) : null}
+          {hasLesson ? (
+            <button
+              type="button"
+              onClick={() => setLessonOpen('help')}
+              className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-lg font-bold text-sky-800 ring-1 ring-sky-300 hover:bg-sky-200 focus:ring-4 focus:ring-sky-200 focus:outline-none"
+              aria-label="Help: see the lesson"
+              title="Help"
+            >
+              Help
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {feedback ? (
@@ -219,8 +238,13 @@ function ItemCard({
 
       <div className="mt-6 flex justify-center">
         {feedback ? (
-          <button ref={nextRef} type="button" onClick={onNext} className={primaryButton}>
-            {isLast ? 'Finish' : 'Next'}
+          <button
+            ref={nextRef}
+            type="button"
+            onClick={review ? () => setLessonOpen('review') : onNext}
+            className={primaryButton}
+          >
+            {review ? 'Let’s review!' : isLast ? 'Finish' : 'Next'}
           </button>
         ) : (
           <button
@@ -233,6 +257,20 @@ function ItemCard({
           </button>
         )}
       </div>
+      {lessonOpen ? (
+        <LessonDialog
+          skillId={item.skillId}
+          heading={lessonOpen === 'review' ? 'Let’s review!' : 'Help'}
+          closeLabel={
+            lessonOpen === 'review' ? (isLast ? 'Finish' : 'Keep going') : 'Back to my problem'
+          }
+          onClose={() => {
+            const wasReview = lessonOpen === 'review';
+            setLessonOpen(undefined);
+            if (wasReview) onNext();
+          }}
+        />
+      ) : null}
     </section>
   );
 }

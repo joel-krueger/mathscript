@@ -331,6 +331,7 @@ model SkillPrereq {
 model Lesson {
   id          String   @id @default(uuid(7)) @db.Uuid
   skillId     String   @map("skill_id") @db.Uuid
+  title       String   @default("")
   contentMd   String   @map("content_md")
   exampleSeed Int      @map("example_seed")
   version     Int

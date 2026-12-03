@@ -201,7 +201,13 @@ describe('parent paper practice (T9.3)', () => {
                 code: 'K.OA.A.5',
                 description: 'Add within 5.',
                 skills: [
-                  { id: SKILL, slug: 'add-within-5', name: 'Add within 5', status: 'active' },
+                  {
+                    id: SKILL,
+                    slug: 'add-within-5',
+                    name: 'Add within 5',
+                    status: 'active',
+                    hasLesson: false,
+                  },
                 ],
               },
             ],

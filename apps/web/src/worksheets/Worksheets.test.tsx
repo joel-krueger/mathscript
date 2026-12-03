@@ -59,6 +59,7 @@ const tree: SkillTreeResponse = {
                   slug: 'count-objects-to-10',
                   name: 'Count objects to 10',
                   status: 'active',
+                  hasLesson: false,
                 },
               ],
             },

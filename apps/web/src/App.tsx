@@ -14,6 +14,9 @@ import { TeacherHome } from './routes/teacher/TeacherHome';
 import { LoginPage } from './routes/LoginPage';
 import { NotFoundPage } from './routes/NotFoundPage';
 import { RegisterPage } from './routes/RegisterPage';
+import { LessonPage } from './lessons/LessonPage';
+import { FlagInboxPage } from './flags/FlagInboxPage';
+import { useFlags } from './flags/api';
 import { SkillCatalogPage } from './routes/SkillCatalogPage';
 import { StudentLoginPage } from './routes/StudentLoginPage';
 import { WorksheetPlayerPage } from './routes/student/WorksheetPlayer';
@@ -48,6 +51,7 @@ function AccountMenu() {
   }
   return (
     <div className="flex items-center gap-4 text-sm">
+      {auth.user.role === 'teacher' ? <FlagsLink /> : null}
       <Link to="/skills" className="font-semibold text-indigo-600 hover:underline">
         Skills
       </Link>
@@ -62,6 +66,28 @@ function AccountMenu() {
         Sign out
       </button>
     </div>
+  );
+}
+
+/** T10.5: the teacher's flag inbox, with a badge counting new (open) flags. */
+function FlagsLink() {
+  const open = useFlags('open').data?.flags.length ?? 0;
+  return (
+    <Link
+      to="/teacher/flags"
+      className="flex items-center gap-1.5 font-semibold text-indigo-600 hover:underline"
+      aria-label={open ? `Flags, ${open} new` : 'Flags'}
+    >
+      Flags
+      {open ? (
+        <span
+          aria-hidden="true"
+          className="min-w-5 rounded-full bg-rose-600 px-1.5 text-center text-xs leading-5 font-bold text-white"
+        >
+          {open > 99 ? '99+' : open}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 
@@ -103,6 +129,14 @@ export function AppRoutes() {
             element={
               <RequireRole role="teacher">
                 <TeacherHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/flags"
+            element={
+              <RequireRole role="teacher">
+                <FlagInboxPage />
               </RequireRole>
             }
           />
@@ -231,6 +265,14 @@ export function AppRoutes() {
             element={
               <RequireRole role={['teacher', 'parent', 'admin']}>
                 <SkillCatalogPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/skills/:skillId/lesson"
+            element={
+              <RequireRole role={['teacher', 'parent', 'admin']}>
+                <LessonPage />
               </RequireRole>
             }
           />

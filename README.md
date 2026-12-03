@@ -17,17 +17,17 @@ pnpm install
 
 ## Scripts
 
-| Command              | Description                                             |
-| -------------------- | ------------------------------------------------------- |
-| `pnpm typecheck`     | Type-check every workspace package                      |
-| `pnpm lint`          | Lint the whole repo with ESLint                         |
-| `pnpm lint:fix`      | Lint and auto-fix what ESLint can                       |
-| `pnpm format`        | Format the whole repo with Prettier                     |
-| `pnpm format:check`  | Check formatting without writing (used in CI)           |
-| `pnpm test`          | Run all Vitest projects once                            |
-| `pnpm test:watch`    | Run Vitest in watch mode                                |
-| `pnpm catalog:check` | Validate the skill catalog YAML (used in CI)            |
-| `pnpm catalog:sync`  | Copy the skill catalog into `DATABASE_URL` (idempotent) |
+| Command              | Description                                              |
+| -------------------- | -------------------------------------------------------- |
+| `pnpm typecheck`     | Type-check every workspace package                       |
+| `pnpm lint`          | Lint the whole repo with ESLint                          |
+| `pnpm lint:fix`      | Lint and auto-fix what ESLint can                        |
+| `pnpm format`        | Format the whole repo with Prettier                      |
+| `pnpm format:check`  | Check formatting without writing (used in CI)            |
+| `pnpm test`          | Run all Vitest projects once                             |
+| `pnpm test:watch`    | Run Vitest in watch mode                                 |
+| `pnpm catalog:check` | Validate the skill catalog YAML and lessons (used in CI) |
+| `pnpm catalog:sync`  | Copy the skill catalog into `DATABASE_URL` (idempotent)  |
 
 ## Local database
 
@@ -220,6 +220,8 @@ The home page calls `/api/health` and shows "API OK" when the API is reachable.
 | `/teacher/classes/:classId/cards`           | Printable login cards                                                     |
 | `/teacher/classes/:classId/worksheets/new`  | Assign a worksheet (chosen skills or adaptive, on screen or paper)        |
 | `/teacher/worksheets/:worksheetId`          | One student's worksheet: answers, right answers, times                    |
+| `/teacher/flags`                            | Flag inbox: students struggling after a lesson                            |
+| `/skills/:skillId/lesson`                   | Preview a skill's lesson                                                  |
 | `/parent/add-child`                         | Redeem a parent invite code                                               |
 | `/student/worksheets/:worksheetId`          | Worksheet player: one problem at a time, feedback, completion summary     |
 | `/print/worksheets/:id`, `/print/batch/:id` | Printable worksheets (add `/key` for the answer key)                      |
@@ -235,6 +237,13 @@ Standards and skills live as YAML in `packages/curriculum/catalog/`; see
 the Domain → Cluster → Standard → Skill tree and `GET /api/skills/:id` one skill with its prerequisites (both need a
 signed-in user). The web app's `/skills` page shows the catalog with the reusable `SkillBrowser` component
 (`apps/web/src/skills/`), including its select mode.
+
+## Lessons
+
+Each skill can have a short lesson in `packages/curriculum/lessons/<skill-slug>.md`; see
+[docs/lessons.md](./docs/lessons.md) for the format. `pnpm catalog:check` validates them and `catalog:sync` (or the
+seed) stores them. `GET /api/skills/:id/lesson` serves the active version with worked examples generated from the
+skill's own generator. Students see a lesson when they keep getting a skill wrong, or when they tap Help.
 
 ## Problem generators
 
@@ -274,6 +283,10 @@ placement); `apps/api/src/worksheets/` generates and stores the problems. Routes
 | `GET /api/students/:id/worksheets`                     | Parent          | That child's paper practice                                   |
 | `GET /api/worksheets/by-code/:code`                    | Teacher, parent | Find a worksheet by its printed code                          |
 | `POST /api/worksheets/:id/results`                     | Teacher, parent | ✓/✗ marks for paper problems                                  |
+
+Teacher flags (a student still struggling after the lesson): `GET /api/flags` and `GET /api/classes/:id/flags`
+(`?status=open|acknowledged|resolved|unresolved`, default `unresolved`), `POST /api/flags/:id/acknowledge`, and
+`POST /api/flags/:id/resolve` with an optional `note`. Each flag includes the student's latest wrong answers.
 
 ## CI
 
