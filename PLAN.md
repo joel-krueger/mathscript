@@ -827,6 +827,8 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 ### Phase 8: Interactive student UI
 
+> Status (2026-12-03): done — T8.1–T8.5. axe-core reports no violations on the student pages (Lighthouse not run). Lessons after wrong answers (`showLesson`) wait for Phase 10.
+
 **T8.1 Student home**
 - Depends on: T7.7, T2.10
 - Do: big cards for assigned worksheets, a large "Practice" button (added in M4; it starts placement first for a new student, otherwise resumes or starts adaptive practice), the student's first name, and a clear "I'm done" logout button for shared classroom devices.
