@@ -221,6 +221,9 @@ The home page calls `/api/health` and shows "API OK" when the API is reachable.
 | `/teacher/classes/:classId/worksheets/new`  | Assign a worksheet (chosen skills or adaptive, on screen or paper)        |
 | `/teacher/worksheets/:worksheetId`          | One student's worksheet: answers, right answers, times                    |
 | `/teacher/flags`                            | Flag inbox: students struggling after a lesson                            |
+| `/teacher/classes/:classId/dashboard`       | Class dashboard: flags, assignments, inactive students, hardest skills    |
+| `/teacher/classes/:classId/progress`        | Progress grid: students × skills, by grade and domain                     |
+| `/students/:studentId/report`               | Student report (teacher, parent): skills, weekly chart, printable         |
 | `/skills/:skillId/lesson`                   | Preview a skill's lesson                                                  |
 | `/parent/add-child`                         | Redeem a parent invite code                                               |
 | `/student/worksheets/:worksheetId`          | Worksheet player: one problem at a time, feedback, completion summary     |
@@ -287,6 +290,12 @@ placement); `apps/api/src/worksheets/` generates and stores the problems. Routes
 Teacher flags (a student still struggling after the lesson): `GET /api/flags` and `GET /api/classes/:id/flags`
 (`?status=open|acknowledged|resolved|unresolved`, default `unresolved`), `POST /api/flags/:id/acknowledge`, and
 `POST /api/flags/:id/resolve` with an optional `note`. Each flag includes the student's latest wrong answers.
+
+Reports (T11): `GET /api/students/:id/progress` (`?grade=`; each skill's status, accuracy, attempts and last practice,
+by domain, with summary counts; teachers, parents and the student), `GET /api/students/:id/activity` (completed
+worksheets, `?cursor=&limit=`, plus `?weeks=` weekly totals in the class time zone), `GET /api/classes/:id/overview`
+(`?grade=&domain=`; a students × skills status matrix from one query) and `GET /api/classes/:id/dashboard` (inactive
+students, hardest skills, open flag count).
 
 ## CI
 

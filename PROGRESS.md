@@ -190,7 +190,25 @@ Notes:
 - Student items now carry `skillId`, and the skill tree has `hasLesson`.
 - The class flag list (`/api/classes/:id/flags`) isn't shown in the web app yet; the inbox uses the teacher-wide list.
 
-## Next up: Phase 11 — Reports and dashboards
+## Phase 11 — Reports and dashboards ✅ complete (2026-12-03)
+
+| Task | Description | Status | Notes |
+|------|-------------|--------|-------|
+| T11.1 | Student progress API | ✅ | `GET /api/students/:id/progress` for teachers, parents and the student. By default: the skills of the student's grade plus every skill they've practiced; `?grade=` lists that grade's skills. An unresolved flag shows a skill as `flagged`. Summary counts cover the listed skills |
+| T11.2 | Activity history API | ✅ | `GET /api/students/:id/activity`: completed worksheets newest first (cursor paging) with `assignedBy` (teacher, parent = "home practice", or self), plus weekly problems/correct for the last `weeks` (default 12) in the time zone of the student's current class (UTC otherwise) |
+| T11.3 | Class overview API | ✅ | `GET /api/classes/:id/overview?grade=&domain=`: students × active skills, statuses from one SQL query. 30 × 100 in under 200 ms in the test (about 20 ms on seeded data) |
+| T11.4 | Student report page | ✅ | `/students/:id/report`: summary tiles, a weekly stacked bar chart (right/missed, tooltip, "Show as table"), skills by domain, finished worksheets with "Show more". Linked from the roster and the parent home |
+| T11.5 | Skill map | ✅ | The skill browser on the report, each skill with a status badge (icon + label, never colour alone) and a legend; opens on the grade the student has practiced |
+| T11.6 | Class heatmap | ✅ | `/teacher/classes/:id/progress`: grade and domain filters, sticky student column and skill headers, cells link to the report at that skill (highlighted). Active skills only |
+| T11.7 | Teacher dashboard | ✅ | `/teacher/classes/:id/dashboard`: flags, worksheets due or in progress, students with no practice in 7 days (class time zone), hardest skills (last 30 days, ≥2 students, ≥5 answers). New `GET /api/classes/:id/dashboard` |
+| T11.8 | Parent dashboard | ✅ | Each child's card: this week's problems and accuracy, recently mastered (14 days), skills to work on, and Progress report / Print practice links |
+| T11.9 | Printable report | ✅ | "Print report" with print CSS; the seeded report prints on one page on Letter and A4 |
+
+Notes:
+- Status colours follow the dataviz palette and always come with an icon and a label; the chart's orange is below 3:1 contrast, so the table view is there for it.
+- The heatmap defaults to the class grade; in the seed that's Grade 3, which has no active skills yet, so it shows an empty state until the teacher picks Kindergarten.
+
+## Next up: Phase 12 — Hardening and deploy
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

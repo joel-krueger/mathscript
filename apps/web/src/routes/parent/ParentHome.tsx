@@ -1,15 +1,18 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { gradeLabel } from '@mathscript/shared';
 import { useAuth } from '../../auth/auth';
 import { useChildren } from '../../classes/api';
 import { Card, LoadError, Loading, linkButtonClass } from '../../components/ui';
+import { ChildSummary } from '../../reports/ChildSummary';
 
-/** T3.9: a card for each linked child. Progress details come in P11. */
+/** T3.9 + T11.8: a card for each linked child, with this week's practice and progress. */
 export function ParentHome() {
   const { auth } = useAuth();
   const name = auth?.kind === 'user' ? auth.user.displayName : '';
   const children = useChildren();
   const list = children.data?.children ?? [];
+  const [now] = useState(() => Date.now());
 
   return (
     <div className="space-y-6">
@@ -50,10 +53,21 @@ export function ParentHome() {
                   ? child.classes.map((c) => c.name).join(', ')
                   : 'Not in a class right now'}
               </p>
-              <Link to={`/parent/children/${child.id}`} className={`${linkButtonClass} mt-4`}>
-                Paper practice
-              </Link>
-              <p className="mt-3 text-sm text-slate-400">Progress details are coming soon.</p>
+              <ChildSummary studentId={child.id} now={now} />
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link to={`/students/${child.id}/report`} className={linkButtonClass}>
+                  Progress report
+                </Link>
+                <Link
+                  to={`/parent/children/${child.id}/worksheets/new`}
+                  className={linkButtonClass}
+                >
+                  Print practice
+                </Link>
+                <Link to={`/parent/children/${child.id}`} className={linkButtonClass}>
+                  Paper practice
+                </Link>
+              </div>
             </li>
           ))}
         </ul>

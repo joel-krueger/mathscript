@@ -938,6 +938,8 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 ### Phase 11: Reports and dashboards
 
+> Status (2026-12-03): T11.1–T11.9 done. Added `GET /api/classes/:id/dashboard` for T11.7 (inactive students, hardest skills); the heatmap shows active skills only; the student report is one page shared by teachers and parents.
+
 **T11.1 API: student progress report**
 - Depends on: T6.5, T4.4
 - Do: `GET /api/students/:id/progress` returns each skill's status, accuracy, attempts, and last-practiced time, grouped by domain, plus summary counts. It uses `canAccessStudent`, so it works for teachers, parents, and the student.

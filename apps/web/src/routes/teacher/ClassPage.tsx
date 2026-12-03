@@ -156,6 +156,12 @@ function ClassHeader({ cls, onNotice }: { cls: ClassSummary; onNotice: (m: strin
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
+        <Link to={`/teacher/classes/${cls.id}/dashboard`} className={linkButtonClass}>
+          Dashboard
+        </Link>
+        <Link to={`/teacher/classes/${cls.id}/progress`} className={linkButtonClass}>
+          Progress grid
+        </Link>
         {locked ? null : (
           <Button
             variant="secondary"
@@ -535,6 +541,13 @@ function StudentRow({
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <Link
+            to={`/students/${student.id}/report`}
+            className="text-sm font-semibold text-indigo-700 hover:underline"
+            aria-label={`Progress report for ${name}`}
+          >
+            Report
+          </Link>
           <span
             className="font-mono text-xl font-bold tracking-widest text-slate-700"
             aria-label={`Code for ${name}`}
