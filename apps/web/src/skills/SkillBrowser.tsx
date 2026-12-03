@@ -1,6 +1,12 @@
 import { Link } from 'react-router';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { gradeLabel, type DomainNode, type SkillNode } from '@mathscript/shared';
+import {
+  gradeLabel,
+  type DomainNode,
+  type ProgressStatus,
+  type SkillNode,
+} from '@mathscript/shared';
+import { StatusBadge } from '../reports/status';
 import { GRADE_OPTIONS } from '../classes/options';
 import { LoadError, Loading, SelectField } from '../components/ui';
 import { useSkillTree } from './api';
@@ -18,6 +24,8 @@ type Props = {
   onSelectedChange?: (next: Set<string>) => void;
   /** Which skills can be selected. Default: active skills (pending ones have no problems yet). */
   canSelect?: (skill: SkillNode) => boolean;
+  /** T11.5 skill map: a status per skill (browse mode), shown with its icon and label. */
+  statusOf?: (skillId: string) => ProgressStatus | undefined;
 };
 
 const defaultCanSelect = (skill: SkillNode) => skill.status === 'active';
@@ -29,6 +37,7 @@ export function SkillBrowser({
   selected = new Set(),
   onSelectedChange,
   canSelect = defaultCanSelect,
+  statusOf,
 }: Props) {
   const [grade, setGrade] = useState(initialGrade);
   const tree = useSkillTree(grade);
@@ -117,6 +126,7 @@ export function SkillBrowser({
                                         enabled={canSelect(skill)}
                                         checked={selected.has(skill.id)}
                                         onToggle={(on) => toggle([skill.id], on)}
+                                        status={statusOf?.(skill.id)}
                                       />
                                     ))}
                                   </ul>
@@ -238,8 +248,10 @@ function SkillRow({
   enabled,
   checked,
   onToggle,
+  status,
 }: {
   skill: SkillNode;
+  status?: ProgressStatus | undefined;
   selecting: boolean;
   enabled: boolean;
   checked: boolean;
@@ -253,8 +265,9 @@ function SkillRow({
     ) : null;
   if (!selecting) {
     return (
-      <li className="flex items-center gap-2 py-1 pl-2 text-slate-800">
+      <li className="flex flex-wrap items-center gap-2 py-1 pl-2 text-slate-800">
         <span>{skill.name}</span>
+        {status ? <StatusBadge status={status} /> : null}
         {pending}
         {skill.hasLesson ? (
           <Link

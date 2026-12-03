@@ -16,6 +16,9 @@ import { NotFoundPage } from './routes/NotFoundPage';
 import { RegisterPage } from './routes/RegisterPage';
 import { LessonPage } from './lessons/LessonPage';
 import { FlagInboxPage } from './flags/FlagInboxPage';
+import { ClassDashboardPage } from './reports/ClassDashboardPage';
+import { ClassProgressPage } from './reports/ClassProgressPage';
+import { StudentReportPage } from './reports/StudentReportPage';
 import { useFlags } from './flags/api';
 import { SkillCatalogPage } from './routes/SkillCatalogPage';
 import { StudentLoginPage } from './routes/StudentLoginPage';
@@ -129,6 +132,30 @@ export function AppRoutes() {
             element={
               <RequireRole role="teacher">
                 <TeacherHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/classes/:classId/dashboard"
+            element={
+              <RequireRole role="teacher">
+                <ClassDashboardPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/classes/:classId/progress"
+            element={
+              <RequireRole role="teacher">
+                <ClassProgressPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/students/:studentId/report"
+            element={
+              <RequireRole role={['teacher', 'parent', 'admin']}>
+                <StudentReportPage />
               </RequireRole>
             }
           />
