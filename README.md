@@ -221,7 +221,9 @@ The home page calls `/api/health` and shows "API OK" when the API is reachable.
 | `/teacher/classes/:classId/worksheets/new`  | Assign a worksheet (chosen skills or adaptive, on screen or paper)        |
 | `/teacher/worksheets/:worksheetId`          | One student's worksheet: answers, right answers, times                    |
 | `/parent/add-child`                         | Redeem a parent invite code                                               |
+| `/student/worksheets/:worksheetId`          | Worksheet player: one problem at a time, feedback, completion summary     |
 | `/dev/generators`                           | Generator playground (development builds only)                            |
+| `/dev/inputs`                               | Every answer input (development builds only)                              |
 
 ## Skill catalog
 

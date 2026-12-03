@@ -16,6 +16,7 @@ import { NotFoundPage } from './routes/NotFoundPage';
 import { RegisterPage } from './routes/RegisterPage';
 import { SkillCatalogPage } from './routes/SkillCatalogPage';
 import { StudentLoginPage } from './routes/StudentLoginPage';
+import { WorksheetPlayerPage } from './routes/student/WorksheetPlayer';
 import { Loading } from './components/ui';
 
 // T5.12: the generator playground exists only in development builds. In a production build
@@ -24,6 +25,9 @@ const GeneratorPlayground = import.meta.env.DEV
   ? lazy(() =>
       import('./dev/GeneratorPlayground').then((m) => ({ default: m.GeneratorPlayground })),
     )
+  : null;
+const AnswerInputsDemo = import.meta.env.DEV
+  ? lazy(() => import('./dev/AnswerInputsDemo').then((m) => ({ default: m.AnswerInputsDemo })))
   : null;
 
 /** Header account area: the adult's name and "Sign out", or a "Sign in" link. */
@@ -63,9 +67,9 @@ export function AppRoutes() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <Link to="/" className="text-xl font-bold tracking-tight text-indigo-600">
-            MathScript
-          </Link>
+          <h1 className="text-xl font-bold tracking-tight text-indigo-600">
+            <Link to="/">MathScript</Link>
+          </h1>
           <AccountMenu />
         </div>
       </header>
@@ -80,6 +84,14 @@ export function AppRoutes() {
             element={
               <RequireRole role="student">
                 <StudentHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/student/worksheets/:worksheetId"
+            element={
+              <RequireRole role="student">
+                <WorksheetPlayerPage />
               </RequireRole>
             }
           />
@@ -161,6 +173,16 @@ export function AppRoutes() {
               element={
                 <Suspense fallback={<Loading />}>
                   <GeneratorPlayground />
+                </Suspense>
+              }
+            />
+          ) : null}
+          {AnswerInputsDemo ? (
+            <Route
+              path="/dev/inputs"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <AnswerInputsDemo />
                 </Suspense>
               }
             />

@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  PracticeResponse,
+  StudentWorksheetResponse,
+  SubmitAnswerResponse,
+  WorksheetCompletionSummary,
   ClassAssignmentsResponse,
   CreateWorksheetInput,
   CreateWorksheetsResponse,
@@ -15,6 +19,7 @@ export const worksheetKeys = {
   forClass: (classId: string) => ['worksheets', 'class', classId] as const,
   review: (id: string) => ['worksheets', 'review', id] as const,
   mine: () => ['worksheets', 'me'] as const,
+  student: (id: string) => ['worksheets', 'me', id] as const,
 };
 
 export const useClassAssignments = (classId: string) =>
@@ -58,3 +63,73 @@ export const useCancelWorksheet = () =>
   useWorksheetMutation((worksheetId: string) =>
     apiPost<{ cancelled: number }>(`/worksheets/${worksheetId}/cancel`),
   );
+
+// Student player (Phase 8).
+
+export const useStudentWorksheet = (id: string) =>
+  useQuery({
+    queryKey: worksheetKeys.student(id),
+    queryFn: ({ signal }) => apiGet<StudentWorksheetResponse>(`/me/worksheets/${id}`, { signal }),
+    // Answers are applied to the cache as they're recorded; refetching mid-worksheet would only
+    // repeat what we already have.
+    staleTime: Infinity,
+  });
+
+export function useSubmitAnswer(worksheetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      response,
+      timeMs,
+    }: {
+      itemId: string;
+      response: string;
+      timeMs: number;
+    }) =>
+      apiPost<SubmitAnswerResponse>(`/me/worksheets/${worksheetId}/items/${itemId}/answer`, {
+        response,
+        timeMs,
+      }),
+    onSuccess: (res, { itemId, response }) => {
+      if (res.result !== 'recorded') return;
+      queryClient.setQueryData<StudentWorksheetResponse>(
+        worksheetKeys.student(worksheetId),
+        (old) => {
+          if (!old) return old;
+          const ws = old.worksheet;
+          return {
+            worksheet: {
+              ...ws,
+              status: 'in_progress',
+              answered: ws.answered + 1,
+              correct: ws.correct + (res.isCorrect ? 1 : 0),
+              items: ws.items.map((it) =>
+                it.id === itemId ? { ...it, result: { response, isCorrect: res.isCorrect } } : it,
+              ),
+            },
+          };
+        },
+      );
+    },
+  });
+}
+
+export function useCompleteWorksheet(worksheetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiPost<WorksheetCompletionSummary>(`/me/worksheets/${worksheetId}/complete`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: worksheetKeys.mine(), exact: true }),
+  });
+}
+
+export function usePractice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiPost<PracticeResponse>('/me/practice'),
+    onSuccess: (res) =>
+      queryClient.setQueryData<StudentWorksheetResponse>(worksheetKeys.student(res.worksheet.id), {
+        worksheet: res.worksheet,
+      }),
+  });
+}

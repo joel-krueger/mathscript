@@ -147,7 +147,22 @@ Notes:
 - Due dates are the end of the chosen day in the teacher's browser time zone.
 - Small skills (e.g. add within 5) can repeat a problem within one worksheet; `generateSet` only rerolls exact repeats within a set, and per-student items are generated one by one.
 
-## Next up: Phase 8 — Interactive student UI
+## Phase 8 — Interactive student UI ✅ complete (2026-12-03)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T8.1 | Student home | ✅ | First name, a big Practice button (placement first, then resume, then new adaptive), big cards for assigned worksheets, "I’m done" sign-out |
+| T8.2 | Answer inputs | ✅ | `apps/web/src/answers/AnswerInput.tsx`: on-screen number pad (integers, decimals, percents), fraction and mixed-number boxes sharing the pad, multiple-choice and `<` `=` `>` buttons, a text box with a format hint for the other types. Keyboard and touch; the tablet keyboard stays hidden. Demo at `/dev/inputs` (dev builds only) |
+| T8.3 | Worksheet player | ✅ | `/student/worksheets/:id`: one problem at a time, progress bar, Check → "Great job!" or "Not quite" with the right answer and explanation, Next. Unreadable answers get a hint and no attempt. Resumes at the first unanswered problem after a reload. Paper worksheets aren't answered on screen |
+| T8.4 | Completion screen | ✅ | Celebration, score, per-skill results, newly mastered skills, "Keep practicing" |
+| T8.5 | Accessibility pass | ✅ | Touch targets ≥ 56px, read-aloud button (Web Speech API; reads text, picture labels, and math as words), no timer shown. axe-core (WCAG 2.1 AA + best practices): 0 violations on home, problem, feedback, completion, phone practice, and the inputs demo. The site header is now the page's `<h1>` |
+
+Notes:
+- End-to-end check: a student answered a 10-problem worksheet on an iPad viewport, including a reload mid-way and a wrong answer.
+- Lighthouse wasn't run; the axe rules are the ones Lighthouse's accessibility score is built on.
+- `showLesson` from the answer API isn't used yet; lessons arrive in Phase 10.
+
+## Next up: Phase 9 — Paper worksheets
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**
