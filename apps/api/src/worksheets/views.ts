@@ -2,6 +2,7 @@ import { formatAnswer, type AnswerSpec } from '@mathscript/generators';
 import type {
   PromptPartJson,
   ReviewItem,
+  ReviewWorksheet,
   StudentItem,
   StudentWorksheetSummary,
   WorksheetCompletionSummary,
@@ -103,6 +104,28 @@ export function toSummary(ws: WorksheetRow): StudentWorksheetSummary {
     total: ws.items.length,
     answered: ws.items.filter((i) => i.attempt).length,
     correct: ws.items.filter((i) => i.attempt?.isCorrect).length,
+  };
+}
+
+/** A worksheet with its student's name, for the adult views (review, printing). */
+export const REVIEW_SELECT = {
+  ...WORKSHEET_SELECT,
+  student: { select: { id: true, firstName: true, lastInitial: true } },
+} as const;
+export type ReviewRow = WorksheetRow & {
+  createdByRole: 'teacher' | 'parent' | 'student';
+  student: { id: string; firstName: string; lastInitial: string };
+};
+
+/** T7.11/T9.1: everything about a worksheet, answers included. Adults only. */
+export function toReviewWorksheet(ws: ReviewRow): ReviewWorksheet {
+  return {
+    ...toSummary(ws),
+    shortCode: ws.shortCode,
+    completedAt: ws.completedAt?.toISOString() ?? null,
+    student: ws.student,
+    createdByRole: ws.createdByRole,
+    items: ws.items.map(toReviewItem),
   };
 }
 

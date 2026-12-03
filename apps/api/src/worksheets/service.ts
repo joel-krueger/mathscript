@@ -149,8 +149,11 @@ export async function insertWorksheet(
 }
 
 export interface AssignOptions {
-  classId: string;
+  /** The class the work is for (null: a parent's practice for a child in no class). */
+  classId: string | null;
   timeZone: string;
+  /** Teachers assign to a class as one batch; a parent's worksheet stands alone. */
+  createdByRole?: 'teacher' | 'parent';
   students: { id: string; gradeLevel: number }[];
   mode: 'interactive' | 'paper';
   source: 'skill' | 'adaptive';
@@ -183,7 +186,8 @@ export async function assignWorksheets(db: PrismaClient, opts: AssignOptions) {
       );
     }
   }
-  const batchId = randomUUID();
+  const createdByRole = opts.createdByRole ?? 'teacher';
+  const batchId = createdByRole === 'teacher' ? randomUUID() : null;
   const dueBefore = startOfNextLocalDay(now, opts.timeZone);
 
   const planned = await Promise.all(
@@ -237,7 +241,7 @@ export async function assignWorksheets(db: PrismaClient, opts: AssignOptions) {
             classId: opts.classId,
             mode: opts.mode,
             source: opts.source,
-            createdByRole: 'teacher',
+            createdByRole,
             createdByUserId: opts.createdByUserId,
             batchId,
             dueAt: opts.dueAt,

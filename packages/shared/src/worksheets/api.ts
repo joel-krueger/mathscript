@@ -155,7 +155,8 @@ export interface ClassAssignmentsResponse {
 }
 
 export interface CreateWorksheetsResponse {
-  batchId: string;
+  /** Null for a parent's worksheet, which isn't part of a class assignment. */
+  batchId: string | null;
   worksheets: { id: string; studentId: string; shortCode: string; itemCount: number }[];
 }
 
@@ -177,11 +178,75 @@ export interface ReviewItem {
   } | null;
 }
 
+export interface ReviewWorksheet extends StudentWorksheetSummary {
+  shortCode: string;
+  completedAt: string | null;
+  student: { id: string; firstName: string; lastInitial: string };
+  /** Who made it; parents may enter paper results only for worksheets a parent made. */
+  createdByRole: 'teacher' | 'parent' | 'student';
+  items: ReviewItem[];
+}
+
 export interface WorksheetReviewResponse {
-  worksheet: StudentWorksheetSummary & {
-    shortCode: string;
-    completedAt: string | null;
-    student: { id: string; firstName: string; lastInitial: string };
-    items: ReviewItem[];
-  };
+  worksheet: ReviewWorksheet;
+}
+
+// Paper worksheets (Phase 9).
+
+/** T9.3: a parent's (or teacher's) paper practice for one child, outside any class assignment. */
+export const createChildWorksheetSchema = z
+  .strictObject({
+    source: z.enum(['skill', 'adaptive']),
+    skillIds: z
+      .array(uuid)
+      .max(WORKSHEET_MAX_SKILLS, `Choose at most ${WORKSHEET_MAX_SKILLS} skills`)
+      .optional(),
+    count: z
+      .number({ error: 'Choose how many problems' })
+      .int()
+      .min(1, 'At least 1 problem')
+      .max(WORKSHEET_MAX_ITEMS, `At most ${WORKSHEET_MAX_ITEMS} problems`)
+      .default(10),
+    difficulty: z
+      .union([z.literal(1), z.literal(2), z.literal(3), z.literal('auto')])
+      .default('auto'),
+  })
+  .refine((v) => v.source !== 'skill' || (v.skillIds?.length ?? 0) > 0, {
+    message: 'Choose at least one skill',
+    path: ['skillIds'],
+  });
+export type CreateChildWorksheetInput = z.input<typeof createChildWorksheetSchema>;
+
+/** T9.4: ✓/✗ for some or all of a paper worksheet's unanswered problems. */
+export const paperResultsSchema = z.strictObject({
+  marks: z
+    .array(z.strictObject({ itemId: uuid, isCorrect: z.boolean() }))
+    .min(1, 'Mark at least one problem')
+    .max(WORKSHEET_MAX_ITEMS),
+});
+export type PaperResultsInput = z.infer<typeof paperResultsSchema>;
+
+/** Worksheet short codes are 8 characters from the unambiguous code alphabet. */
+export const worksheetCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{8}$/, 'Worksheet codes are 8 letters and numbers');
+
+export interface WorksheetBatchResponse {
+  worksheets: ReviewWorksheet[];
+}
+
+export interface ChildWorksheetSummary extends StudentWorksheetSummary {
+  shortCode: string;
+  completedAt: string | null;
+  createdByRole: 'teacher' | 'parent' | 'student';
+}
+
+export interface ChildWorksheetsResponse {
+  worksheets: ChildWorksheetSummary[];
+}
+
+export interface WorksheetLookupResponse {
+  worksheetId: string;
 }

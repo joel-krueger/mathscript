@@ -162,7 +162,21 @@ Notes:
 - Lighthouse wasn't run; the axe rules are the ones Lighthouse's accessibility score is built on.
 - `showLesson` from the answer API isn't used yet; lessons arrive in Phase 10.
 
-## Next up: Phase 9 — Paper worksheets
+## Phase 9 — Paper worksheets ✅ complete (2026-12-03; T9.5 optional, not built)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T9.1 | Printable worksheet | ✅ | `/print/worksheets/:id` and `/print/batch/:batchId` (every student in an assignment, one per page). Name and date lines, two-column numbered grid with answer lines, the short code in the header and footer. Letter and A4 both print cleanly (checked as PDFs; 12 Kindergarten problems with pictures take 1–2 pages) |
+| T9.2 | Answer key | ✅ | `/key` on both routes fills in the answers. The data comes from the adult-only review API; students get 403 |
+| T9.3 | Parent paper practice | ✅ | `POST/GET /api/students/:id/worksheets` (parents of linked children). Adaptive or chosen skills; opens straight to printing. Parent worksheets have no class or batch, so they stay out of the teacher's lists and the child's screen |
+| T9.4 | Paper results | ✅ | `/results` (find by code) and `/results/:id`: ✓/✗ per problem, "Mark the rest right", partial saves. Each mark goes through `recordAttempt` with `source = paper` and the adult's id; the worksheet completes when every problem is marked. Parents enter results only for worksheets a parent made; those never raise flags (tested with 20 wrong answers) |
+| T9.5 | Server-side PDF | ⏳ optional | Not built; browsers' "Save as PDF" covers it for now |
+
+Notes:
+- The student's list (`GET /api/me/worksheets`) now shows only teacher-assigned work.
+- The site background prints white.
+
+## Next up: Phase 10 — Lessons and intervention
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

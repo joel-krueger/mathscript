@@ -17,6 +17,9 @@ import { RegisterPage } from './routes/RegisterPage';
 import { SkillCatalogPage } from './routes/SkillCatalogPage';
 import { StudentLoginPage } from './routes/StudentLoginPage';
 import { WorksheetPlayerPage } from './routes/student/WorksheetPlayer';
+import { PrintBatchPage, PrintWorksheetPage } from './print/PrintPages';
+import { EnterResultsPage, ResultsLookupPage } from './print/ResultsPages';
+import { ChildPracticePage, NewChildWorksheetPage } from './routes/parent/ChildPracticePage';
 import { Loading } from './components/ui';
 
 // T5.12: the generator playground exists only in development builds. In a production build
@@ -64,7 +67,7 @@ function AccountMenu() {
 
 export function AppRoutes() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-50 text-slate-900 print:bg-white">
       <header className="border-b border-slate-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
           <h1 className="text-xl font-bold tracking-tight text-indigo-600">
@@ -140,6 +143,70 @@ export function AppRoutes() {
             element={
               <RequireRole role="parent">
                 <ParentHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/print/worksheets/:worksheetId"
+            element={
+              <RequireRole role={['teacher', 'parent', 'admin']}>
+                <PrintWorksheetPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/print/worksheets/:worksheetId/key"
+            element={
+              <RequireRole role={['teacher', 'parent', 'admin']}>
+                <PrintWorksheetPage withKey />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/print/batch/:batchId"
+            element={
+              <RequireRole role={['teacher', 'admin']}>
+                <PrintBatchPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/print/batch/:batchId/key"
+            element={
+              <RequireRole role={['teacher', 'admin']}>
+                <PrintBatchPage withKey />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/results"
+            element={
+              <RequireRole role={['teacher', 'parent', 'admin']}>
+                <ResultsLookupPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/results/:worksheetId"
+            element={
+              <RequireRole role={['teacher', 'parent', 'admin']}>
+                <EnterResultsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/parent/children/:studentId"
+            element={
+              <RequireRole role="parent">
+                <ChildPracticePage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/parent/children/:studentId/worksheets/new"
+            element={
+              <RequireRole role="parent">
+                <NewChildWorksheetPage />
               </RequireRole>
             }
           />

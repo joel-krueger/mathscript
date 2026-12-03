@@ -50,6 +50,9 @@ export function ParentHome() {
                   ? child.classes.map((c) => c.name).join(', ')
                   : 'Not in a class right now'}
               </p>
+              <Link to={`/parent/children/${child.id}`} className={`${linkButtonClass} mt-4`}>
+                Paper practice
+              </Link>
               <p className="mt-3 text-sm text-slate-400">Progress details are coming soon.</p>
             </li>
           ))}

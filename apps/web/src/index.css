@@ -18,3 +18,20 @@
     width: 100%;
   }
 }
+
+/* Paper worksheets (T9.1): one worksheet per sheet; margins that suit Letter and A4 alike. */
+@media print {
+  @page {
+    margin: 14mm 12mm;
+  }
+  .printable-worksheet {
+    break-after: page;
+  }
+  .printable-worksheet:last-of-type {
+    break-after: auto;
+  }
+  html,
+  body {
+    background: white;
+  }
+}

@@ -222,6 +222,9 @@ The home page calls `/api/health` and shows "API OK" when the API is reachable.
 | `/teacher/worksheets/:worksheetId`          | One student's worksheet: answers, right answers, times                    |
 | `/parent/add-child`                         | Redeem a parent invite code                                               |
 | `/student/worksheets/:worksheetId`          | Worksheet player: one problem at a time, feedback, completion summary     |
+| `/print/worksheets/:id`, `/print/batch/:id` | Printable worksheets (add `/key` for the answer key)                      |
+| `/results`, `/results/:worksheetId`         | Enter paper results (find a worksheet by its printed code)                |
+| `/parent/children/:studentId`               | A child's paper practice: make, print, and enter results                  |
 | `/dev/generators`                           | Generator playground (development builds only)                            |
 | `/dev/inputs`                               | Every answer input (development builds only)                              |
 
@@ -266,6 +269,11 @@ placement); `apps/api/src/worksheets/` generates and stores the problems. Routes
 | `POST /api/me/worksheets/:id/items/:itemId/answer`     | Student         | Answer one item (once)                                        |
 | `POST /api/me/worksheets/:id/complete`                 | Student         | Finish and get the summary                                    |
 | `POST /api/me/practice`                                | Student         | Placement first, then the current or a new adaptive worksheet |
+| `GET /api/worksheets/batches/:batchId`                 | Teacher         | Every worksheet in an assignment, for printing                |
+| `POST /api/students/:id/worksheets`                    | Parent          | Paper practice for a linked child                             |
+| `GET /api/students/:id/worksheets`                     | Parent          | That child's paper practice                                   |
+| `GET /api/worksheets/by-code/:code`                    | Teacher, parent | Find a worksheet by its printed code                          |
+| `POST /api/worksheets/:id/results`                     | Teacher, parent | ✓/✗ marks for paper problems                                  |
 
 ## CI
 

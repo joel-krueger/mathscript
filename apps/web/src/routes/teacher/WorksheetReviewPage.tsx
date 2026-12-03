@@ -59,6 +59,21 @@ export function WorksheetReviewPage() {
             </Button>
           ) : null}
         </div>
+        {ws.mode === 'paper' ? (
+          <p className="mt-3 flex flex-wrap gap-x-5 text-sm font-semibold text-indigo-700">
+            <Link to={`/print/worksheets/${ws.id}`} className="hover:underline">
+              Print
+            </Link>
+            <Link to={`/print/worksheets/${ws.id}/key`} className="hover:underline">
+              Answer key
+            </Link>
+            {open ? (
+              <Link to={`/results/${ws.id}`} className="hover:underline">
+                Enter results
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="mt-2 text-red-700">
             {error}

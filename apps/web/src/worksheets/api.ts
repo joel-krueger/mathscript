@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  ChildWorksheetsResponse,
+  CreateChildWorksheetInput,
+  PaperResultsInput,
+  WorksheetBatchResponse,
+  WorksheetLookupResponse,
   PracticeResponse,
   StudentWorksheetResponse,
   SubmitAnswerResponse,
@@ -20,6 +25,8 @@ export const worksheetKeys = {
   review: (id: string) => ['worksheets', 'review', id] as const,
   mine: () => ['worksheets', 'me'] as const,
   student: (id: string) => ['worksheets', 'me', id] as const,
+  batch: (batchId: string) => ['worksheets', 'batch', batchId] as const,
+  child: (studentId: string) => ['worksheets', 'child', studentId] as const,
 };
 
 export const useClassAssignments = (classId: string) =>
@@ -133,3 +140,32 @@ export function usePractice() {
       }),
   });
 }
+
+// Paper worksheets (Phase 9).
+
+export const useWorksheetBatch = (batchId: string) =>
+  useQuery({
+    queryKey: worksheetKeys.batch(batchId),
+    queryFn: ({ signal }) =>
+      apiGet<WorksheetBatchResponse>(`/worksheets/batches/${batchId}`, { signal }),
+  });
+
+export const useChildWorksheets = (studentId: string) =>
+  useQuery({
+    queryKey: worksheetKeys.child(studentId),
+    queryFn: ({ signal }) =>
+      apiGet<ChildWorksheetsResponse>(`/students/${studentId}/worksheets`, { signal }),
+  });
+
+export const useCreateChildWorksheet = (studentId: string) =>
+  useWorksheetMutation((input: CreateChildWorksheetInput) =>
+    apiPost<CreateWorksheetsResponse>(`/students/${studentId}/worksheets`, input),
+  );
+
+export const useEnterResults = (worksheetId: string) =>
+  useWorksheetMutation((input: PaperResultsInput) =>
+    apiPost<WorksheetReviewResponse>(`/worksheets/${worksheetId}/results`, input),
+  );
+
+export const lookupWorksheetCode = (code: string) =>
+  apiGet<WorksheetLookupResponse>(`/worksheets/by-code/${encodeURIComponent(code.trim())}`);

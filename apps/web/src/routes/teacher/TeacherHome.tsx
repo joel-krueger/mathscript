@@ -4,7 +4,14 @@ import { createClassSchema, gradeLabel, type ClassSummary } from '@mathscript/sh
 import { useAuth } from '../../auth/auth';
 import { useClasses, useCreateClass } from '../../classes/api';
 import { FormError, TextField } from '../../components/TextField';
-import { Button, Card, LoadError, Loading, SelectField } from '../../components/ui';
+import {
+  Button,
+  Card,
+  LoadError,
+  Loading,
+  SelectField,
+  linkButtonClass,
+} from '../../components/ui';
 import { errorsFromApi, fieldErrorsFromIssues, type FieldErrors } from '../../lib/forms';
 import { GRADE_OPTIONS, browserTimeZone, timeZoneOptions } from '../../classes/options';
 
@@ -23,9 +30,14 @@ export function TeacherHome() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold text-slate-800">Welcome, {name}</h2>
-        {!creating && classes.isSuccess ? (
-          <Button onClick={() => setCreating(true)}>New class</Button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <Link to="/results" className={linkButtonClass}>
+            Enter paper results
+          </Link>
+          {!creating && classes.isSuccess ? (
+            <Button onClick={() => setCreating(true)}>New class</Button>
+          ) : null}
+        </div>
       </div>
 
       {creating || (classes.isSuccess && all.length === 0) ? (

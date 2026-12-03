@@ -31,9 +31,10 @@ import {
   createPracticeWorksheet,
 } from '../worksheets/service.js';
 import {
+  REVIEW_SELECT,
   WORKSHEET_SELECT,
   completionSummary,
-  toReviewItem,
+  toReviewWorksheet,
   toStudentItem,
   toSummary,
   type WorksheetRow,
@@ -89,7 +90,9 @@ export const worksheetRoutes: FastifyPluginAsync = async (app) => {
       where: {
         studentId: student.id,
         status: { in: [...OPEN] },
-        createdByRole: { not: 'student' },
+        // Teacher-assigned work; a child's own practice sits behind the Practice button and a
+        // parent's paper practice stays at home.
+        createdByRole: 'teacher',
       },
       select: WORKSHEET_SELECT,
       orderBy: [{ dueAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
@@ -364,21 +367,14 @@ export const worksheetRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: requireRole('teacher', 'parent', 'admin') },
     async (request) => {
       const { worksheetId } = request.params as { worksheetId: string };
-      const ws = await loadWorksheet(worksheetId);
-      if (!(await canAccessStudent(db, request.auth, ws.studentId))) throw forbidden();
-      const student = await db.student.findUniqueOrThrow({
-        where: { id: ws.studentId },
-        select: { id: true, firstName: true, lastInitial: true },
+      if (!UUID.test(worksheetId)) throw notFound('Worksheet not found');
+      const ws = await db.worksheet.findUnique({
+        where: { id: worksheetId },
+        select: REVIEW_SELECT,
       });
-      return {
-        worksheet: {
-          ...toSummary(ws),
-          shortCode: ws.shortCode,
-          completedAt: ws.completedAt?.toISOString() ?? null,
-          student,
-          items: ws.items.map(toReviewItem),
-        },
-      } satisfies WorksheetReviewResponse;
+      if (!ws) throw notFound('Worksheet not found');
+      if (!(await canAccessStudent(db, request.auth, ws.studentId))) throw forbidden();
+      return { worksheet: toReviewWorksheet(ws) } satisfies WorksheetReviewResponse;
     },
   );
 
