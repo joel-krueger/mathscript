@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listGenerators } from '@mathscript/generators';
 import { parseCatalog, type Catalog, type CatalogFile } from './catalog.js';
+import { LESSONS_DIR, parseLessons, readLessonFiles } from './lessons.js';
 
 /** packages/curriculum/catalog */
 export const CATALOG_DIR = fileURLToPath(new URL('../catalog', import.meta.url));
@@ -22,6 +23,7 @@ export const registeredGeneratorKeys = () => new Set(listGenerators().map((g) =>
  * Loads and validates the catalog from disk, including that each active skill's generator exists.
  * Throws a CatalogError on any problem.
  */
-export function loadCatalog(dir = CATALOG_DIR): Catalog {
-  return parseCatalog(readCatalogFiles(dir), { generatorKeys: registeredGeneratorKeys() });
+export function loadCatalog(dir = CATALOG_DIR, lessonsDir = LESSONS_DIR): Catalog {
+  const catalog = parseCatalog(readCatalogFiles(dir), { generatorKeys: registeredGeneratorKeys() });
+  return { ...catalog, lessons: parseLessons(readLessonFiles(lessonsDir), catalog) };
 }

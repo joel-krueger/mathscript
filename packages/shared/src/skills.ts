@@ -19,6 +19,8 @@ export interface SkillNode {
   slug: string;
   name: string;
   status: Exclude<SkillStatus, 'inactive'>;
+  /** T10.2: the skill has an active lesson (GET /api/skills/:id/lesson). */
+  hasLesson: boolean;
 }
 
 export interface StandardNode {

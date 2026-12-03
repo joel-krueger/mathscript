@@ -14,6 +14,7 @@ const me = { 'GET /auth/me': { body: { auth: studentAuth } } };
 const item = (n: number, answered = false): StudentItem => ({
   id: `i${n}`,
   position: n,
+  skillId: 'k1',
   prompt: [{ type: 'math', latex: `${n} + 1 = \\, ?` }],
   input: { type: 'integer' },
   result: answered ? { response: String(n + 1), isCorrect: true } : null,

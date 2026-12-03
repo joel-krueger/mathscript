@@ -63,6 +63,8 @@ export interface ItemInput {
 export interface StudentItem {
   id: string;
   position: number;
+  /** T10.3: for the lesson (Help) button. */
+  skillId: string;
   prompt: PromptPartJson[];
   input: ItemInput;
   /** Present once answered. */

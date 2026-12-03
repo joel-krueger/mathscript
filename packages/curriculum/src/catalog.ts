@@ -1,5 +1,6 @@
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { z } from 'zod';
+import type { CatalogLesson } from './lessons.js';
 
 // The skill catalog: Common Core standards (standards.yaml) and skills (one grade-*.yaml file per
 // grade). parseCatalog() turns the file contents into typed objects and checks them; any problem
@@ -40,6 +41,8 @@ export interface Catalog {
   standards: CatalogStandard[];
   /** Skills in topological order: every skill comes after its prerequisites. */
   skills: CatalogSkill[];
+  /** Lessons (T10.1), filled in by loadCatalog(); parseCatalog() alone leaves this empty. */
+  lessons?: CatalogLesson[];
 }
 
 export interface CatalogFile {

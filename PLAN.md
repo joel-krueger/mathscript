@@ -902,6 +902,8 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 ### Phase 10: Lessons and intervention
 
+> Status (2026-12-03): T10.1–T10.5 done. Five Kindergarten lessons written (the L-task backlog continues; teacher review of their content is still to do). `lesson_viewed_at` is recorded when the server says `showLesson`, not when the dialog opens; Help doesn't record it.
+
 **T10.1 Lesson format**
 - Depends on: T1.5, T5.4
 - Do:

@@ -85,7 +85,7 @@ export interface WorksheetRow {
 const problemOf = (json: unknown) => json as StoredProblem;
 
 /** The typed response, if the attempt was typed (paper marks have none). */
-const responseText = (a: Attempt) => {
+export const responseText = (a: Pick<Attempt, 'responseJson'>) => {
   const r = a.responseJson as { kind?: string; value?: unknown };
   return r.kind === 'typed' && typeof r.value === 'string' ? r.value : null;
 };
@@ -135,6 +135,7 @@ export function toStudentItem(item: WorksheetRow['items'][number]): StudentItem 
   return {
     id: item.id,
     position: item.position,
+    skillId: item.skillId,
     prompt,
     input:
       answer.type === 'multipleChoice'

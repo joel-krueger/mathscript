@@ -2,11 +2,13 @@ import type { FastifyPluginAsync } from 'fastify';
 import {
   skillTreeQuerySchema,
   type DomainNode,
+  type LessonResponse,
   type SkillDetailResponse,
   type SkillRef,
   type SkillTreeResponse,
 } from '@mathscript/shared';
 import { notFound, unauthorized } from '../errors.js';
+import { renderLesson } from '../lessons/render.js';
 
 // T4.4: the skill catalog, for anyone signed in. The catalog itself is public curriculum data;
 // sign-in is required only to keep the API surface closed.
@@ -21,6 +23,7 @@ export function buildSkillTree(
     slug: string;
     name: string;
     status: 'active' | 'pending';
+    hasLesson: boolean;
     standard: { code: string; description: string; domain: string; cluster: string };
   }[],
 ): DomainNode[] {
@@ -57,9 +60,14 @@ export const skillRoutes: FastifyPluginAsync = async (app) => {
         name: true,
         status: true,
         standard: { select: { code: true, description: true, domain: true, cluster: true } },
+        lessons: { where: { isActive: true }, select: { id: true } },
       },
     });
-    const skills = rows.map((r) => ({ ...r, status: r.status as 'active' | 'pending' }));
+    const skills = rows.map(({ lessons, ...r }) => ({
+      ...r,
+      status: r.status as 'active' | 'pending',
+      hasLesson: lessons.length > 0,
+    }));
     return { grade, domains: buildSkillTree(skills) } satisfies SkillTreeResponse;
   });
 
@@ -83,5 +91,33 @@ export const skillRoutes: FastifyPluginAsync = async (app) => {
       .sort((a, b) => a.grade - b.grade || a.sortOrder - b.sortOrder)
       .map(({ sortOrder: _sortOrder, ...ref }) => ref);
     return { skill: { ...skill, prerequisites } } satisfies SkillDetailResponse;
+  });
+  // T10.2: the skill's active lesson, for anyone signed in (students open it from the player).
+  app.get('/skills/:id/lesson', { preHandler: signedIn }, async (request) => {
+    const { id } = request.params as { id: string };
+    const lesson = UUID.test(id)
+      ? await app.db.lesson.findFirst({
+          where: { skillId: id, isActive: true },
+          select: {
+            id: true,
+            title: true,
+            version: true,
+            contentMd: true,
+            exampleSeed: true,
+            skill: { select: { id: true, name: true, generatorKey: true } },
+          },
+        })
+      : null;
+    if (!lesson) throw notFound('This skill has no lesson yet');
+    const { skill } = lesson;
+    return {
+      lesson: {
+        id: lesson.id,
+        skill: { id: skill.id, name: skill.name },
+        title: lesson.title,
+        version: lesson.version,
+        blocks: renderLesson(lesson, skill.generatorKey),
+      },
+    } satisfies LessonResponse;
   });
 };
