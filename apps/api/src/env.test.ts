@@ -14,6 +14,13 @@ describe('loadEnv: session and origin settings', () => {
     expect(env.APP_ORIGINS).toEqual(['http://localhost:5173']);
   });
 
+  it('runs one API process unless WEB_CONCURRENCY says more', () => {
+    expect(loadEnv({ ...base, NODE_ENV: 'development' }).WEB_CONCURRENCY).toBe(1);
+    expect(
+      loadEnv({ ...base, NODE_ENV: 'development', WEB_CONCURRENCY: '3' }).WEB_CONCURRENCY,
+    ).toBe(3);
+  });
+
   it('parses a comma-separated APP_ORIGIN and drops trailing slashes', () => {
     const env = loadEnv({ ...base, APP_ORIGIN: 'https://a.example/, https://b.example' });
     expect(env.APP_ORIGINS).toEqual(['https://a.example', 'https://b.example']);
@@ -52,7 +59,28 @@ describe('loadEnv: session and origin settings', () => {
       NODE_ENV: 'production',
       SESSION_SECRET: 'x'.repeat(40),
       APP_ORIGIN: 'https://app.example',
+      EMAIL_TRANSPORT: 'smtp',
+      SMTP_URL: 'smtp://mail.example:587',
     });
     expect(env.APP_ORIGINS).toEqual(['https://app.example']);
+    expect(env.EMAIL_TRANSPORT).toBe('smtp');
+  });
+
+  it('requires SMTP email in production', () => {
+    const errors: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation((m: string) => void errors.push(m));
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('exit');
+    });
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      SESSION_SECRET: 'x'.repeat(40),
+      APP_ORIGIN: 'https://a.example',
+    };
+    expect(() => loadEnv(prod)).toThrow('exit');
+    expect(errors.join()).toContain('EMAIL_TRANSPORT');
+    expect(() => loadEnv({ ...base, EMAIL_TRANSPORT: 'smtp' })).toThrow('exit');
+    expect(errors.join()).toContain('SMTP_URL: Required when EMAIL_TRANSPORT=smtp');
   });
 });

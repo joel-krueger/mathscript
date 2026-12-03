@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { createAdmin } from '../auth/admin.js';
 import { createPrismaClient } from '../db.js';
-import { loadEnv } from '../env.js';
+import { loadDatabaseUrl } from '../env.js';
 
 // Usage: pnpm --filter @mathscript/api admin:create --email ops@example.com --name "Ops Person"
 // Prints a generated password once. Store it in a password manager; it cannot be shown again.
@@ -14,8 +14,8 @@ if (!values.email || !values.name) {
   process.exit(1);
 }
 
-const env = loadEnv();
-const db = createPrismaClient(env.DATABASE_URL);
+const databaseUrl = loadDatabaseUrl();
+const db = createPrismaClient(databaseUrl);
 try {
   const admin = await createAdmin(db, { email: values.email, displayName: values.name });
   console.log(`Created admin ${admin.email} (${admin.id})`);

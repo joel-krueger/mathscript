@@ -66,16 +66,21 @@ pnpm --filter @mathscript/api start   # run without watch
 curl localhost:3000/health            # {"ok":true}
 ```
 
-| Variable         | Default                 | Notes                                                                                                     |
-| ---------------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`   | (required)              | Postgres connection URL                                                                                   |
-| `NODE_ENV`       | `development`           | `development` \| `test` \| `production`                                                                   |
-| `PORT`           | `3000`                  |                                                                                                           |
-| `HOST`           | `127.0.0.1`             |                                                                                                           |
-| `LOG_LEVEL`      | `info`                  | pino level; logs are pretty-printed in `development` only                                                 |
-| `SESSION_SECRET` | dev-only value          | Signs the session cookie; at least 32 characters. **Required in production**                              |
-| `APP_ORIGIN`     | `http://localhost:5173` | Comma-separated browser origins allowed to send non-GET requests (CSRF check). **Required in production** |
-| `TRUST_PROXY`    | off                     | `true`, or a list of proxy addresses/CIDRs, when behind a reverse proxy (so rate limits see client IPs)   |
+| Variable          | Default                           | Notes                                                                                                     |
+| ----------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`    | (required)                        | Postgres connection URL                                                                                   |
+| `NODE_ENV`        | `development`                     | `development` \| `test` \| `production`                                                                   |
+| `PORT`            | `3000`                            |                                                                                                           |
+| `HOST`            | `127.0.0.1`                       |                                                                                                           |
+| `LOG_LEVEL`       | `info`                            | pino level; logs are pretty-printed in `development` only                                                 |
+| `SESSION_SECRET`  | dev-only value                    | Signs the session cookie; at least 32 characters. **Required in production**                              |
+| `APP_ORIGIN`      | `http://localhost:5173`           | Comma-separated browser origins allowed to send non-GET requests (CSRF check). **Required in production** |
+| `TRUST_PROXY`     | off                               | `true`, or a list of proxy addresses/CIDRs, when behind a reverse proxy (so rate limits see client IPs)   |
+| `EMAIL_TRANSPORT` | `console`                         | `console` (logs emails; refused in production) or `smtp`                                                  |
+| `SMTP_URL`        | —                                 | e.g. `smtps://user:pass@smtp.example.com:465`. Required with `smtp`                                       |
+| `EMAIL_FROM`      | `MathScript <no-reply@localhost>` | Sender of reset and deletion emails                                                                       |
+| `WEB_DIST_DIR`    | off                               | Serve the built web app (`apps/web/dist`) from the API, one origin (production)                           |
+| `WEB_CONCURRENCY` | `1`                               | API processes (`node:cluster`); production uses 2. See `load/README.md`                                   |
 
 Routes are mounted under `/api` (the web dev proxy forwards `/api`). The health check is served at both `/health` and
 `/api/health`.
@@ -297,11 +302,42 @@ worksheets, `?cursor=&limit=`, plus `?weeks=` weekly totals in the class time zo
 (`?grade=&domain=`; a students × skills status matrix from one query) and `GET /api/classes/:id/dashboard` (inactive
 students, hardest skills, open flag count).
 
+## Accounts, deletion and the admin tool (Phase 12)
+
+- **Password reset:** "Forgot your password?" on the sign-in page emails a link (`/reset-password?token=…`) that works
+  once, for 30 minutes, and signs the account out everywhere. `POST /api/auth/password-reset` answers the same whether
+  or not the email exists.
+- **Deleting data** (`docs/privacy.md`): a linked parent deletes a child's data from the parent home; teachers and
+  parents delete their own account from `/account`. Each needs a 6-digit code emailed to the account holder (30
+  minutes, 5 tries). A teacher who is the only teacher of a class with students must hand it over or remove them first.
+  A parent's account deletion keeps the child's data (the school's record).
+- **Admin support tool** (`/admin`): look up an adult by email and start a deletion for them; the code still goes to the
+  account holder, who reads it to support. Create admins with `pnpm --filter @mathscript/api admin:create`.
+- In development, emails are printed in the API log (`EMAIL_TRANSPORT=console`).
+
+## Production
+
+`Dockerfile` and `docker-compose.prod.yml` run the whole stack (Postgres, migrations, API serving the web app, cleanup
+jobs, nightly backups). `docs/operations.md` covers deploy, backups, restore and jobs; `docs/security.md` is the
+security checklist. Choosing a host (staging, T12.6) and monitoring (T12.8) are still open.
+
+- `pnpm --filter @mathscript/api build` bundles the API (esbuild) into `apps/api/dist`; `start:prod` runs it.
+- `pnpm jobs:cleanup` deletes expired sessions, invites, transfer codes and spent verification codes once.
+
+## End-to-end and load tests
+
+- **Playwright** (`e2e/`): two flows against the production build: teacher → student → teacher → parent, and three wrong
+  answers → lesson → more wrong → the teacher sees the flag. `createdb mathscript_e2e` once, then
+  `pnpm -r --if-present build && pnpm e2e`. Migrations are applied, nothing is deleted; each run signs up new adults.
+  `E2E_DATABASE_URL` and `PLAYWRIGHT_CHROMIUM_PATH` override the defaults.
+- **k6** (`load/`): 100 classes × 30 students answering at once; see `load/README.md`.
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `main`. A single job on
 `ubuntu-latest` runs `pnpm install --frozen-lockfile`, Prisma client generation (`db:generate` in `apps/api`, if
-present), then `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm catalog:check`, `pnpm test`, and `pnpm -r --if-present build`.
+present), then `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm catalog:check`, `pnpm test`, `pnpm -r --if-present build`,
+and the Playwright tests (`pnpm e2e`, on a `mathscript_e2e` database; the report is uploaded when they fail).
 Superseded runs on the same ref are cancelled.
 
 CI does not use `docker-compose.yml`. Postgres 16 runs as a GitHub Actions service container on `localhost:5432` with

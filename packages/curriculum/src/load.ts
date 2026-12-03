@@ -5,8 +5,13 @@ import { listGenerators } from '@mathscript/generators';
 import { parseCatalog, type Catalog, type CatalogFile } from './catalog.js';
 import { LESSONS_DIR, parseLessons, readLessonFiles } from './lessons.js';
 
-/** packages/curriculum/catalog */
-export const CATALOG_DIR = fileURLToPath(new URL('../catalog', import.meta.url));
+/**
+ * packages/curriculum/catalog, or `$MATHSCRIPT_CURRICULUM_DIR/catalog` when set (the production image
+ * bundles the code, so paths relative to this file don't exist there).
+ */
+export const CATALOG_DIR = process.env.MATHSCRIPT_CURRICULUM_DIR
+  ? join(process.env.MATHSCRIPT_CURRICULUM_DIR, 'catalog')
+  : fileURLToPath(new URL('../catalog', import.meta.url));
 
 /** Reads every .yaml file in `dir` (Node only). */
 export function readCatalogFiles(dir = CATALOG_DIR): CatalogFile[] {

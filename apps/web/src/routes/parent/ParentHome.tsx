@@ -68,6 +68,14 @@ export function ParentHome() {
                   Paper practice
                 </Link>
               </div>
+              <p className="mt-4 text-sm">
+                <Link
+                  to={`/parent/children/${child.id}/delete`}
+                  className="text-slate-600 underline hover:text-red-700"
+                >
+                  Delete {child.firstName}’s data
+                </Link>
+              </p>
             </li>
           ))}
         </ul>

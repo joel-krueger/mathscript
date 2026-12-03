@@ -49,7 +49,20 @@ export async function resolveSession(
     where: { tokenHash: hashSessionToken(token) },
     include: {
       user: { select: { id: true, email: true, role: true, displayName: true } },
-      student: { select: { id: true, firstName: true, lastInitial: true, gradeLevel: true } },
+      student: {
+        select: {
+          id: true,
+          firstName: true,
+          lastInitial: true,
+          gradeLevel: true,
+          // Current enrollments in live classes (one, nearly always); matched to the session's
+          // class below. Loaded here so a student request costs one query, not two (T12.4).
+          enrollments: {
+            where: { endedAt: null, class: { archivedAt: null } },
+            select: { classId: true, class: { select: { name: true } } },
+          },
+        },
+      },
     },
   });
   if (!session) return null;
@@ -62,20 +75,13 @@ export async function resolveSession(
   if (session.user) return { kind: 'user', sessionId: session.id, user: session.user };
 
   if (session.student && session.classId) {
-    const enrollment = await db.enrollment.findFirst({
-      where: {
-        studentId: session.student.id,
-        classId: session.classId,
-        endedAt: null,
-        class: { archivedAt: null },
-      },
-      select: { class: { select: { name: true } } },
-    });
+    const { enrollments, ...student } = session.student;
+    const enrollment = enrollments.find((e) => e.classId === session.classId);
     if (!enrollment) return null;
     return {
       kind: 'student',
       sessionId: session.id,
-      student: session.student,
+      student,
       classId: session.classId,
       className: enrollment.class.name,
     };

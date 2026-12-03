@@ -15,11 +15,17 @@
     "db:reset": "prisma migrate reset --force",
     "db:seed": "tsx prisma/seed.ts",
     "admin:create": "tsx src/cli/create-admin.ts",
-    "catalog:sync": "tsx src/cli/catalog-sync.ts"
+    "catalog:sync": "tsx src/cli/catalog-sync.ts",
+    "jobs:cleanup": "tsx src/cli/jobs.ts",
+    "build": "node scripts/bundle.mjs",
+    "start:prod": "node --enable-source-maps dist/server.js",
+    "load:seed": "tsx scripts/load-seed.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
+    "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
     "@mathscript/curriculum": "workspace:*",
     "@mathscript/generators": "workspace:*",
     "@mathscript/shared": "workspace:*",
@@ -29,12 +35,15 @@
     "dotenv": "^18.0.6",
     "fastify": "^5.12.5",
     "fastify-plugin": "^6.0.0",
+    "nodemailer": "^10.6.3",
     "pg": "^8.23.1",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
     "pino-pretty": "^13.2.0",
     "prisma": "7.10.0",
     "tsx": "^4.23.15"

@@ -18,7 +18,10 @@ import { CatalogError, type Catalog } from './catalog.js';
 //
 // Example n (counting from 0) uses deriveSeed(exampleSeed, n), so it is the same every time.
 
-export const LESSONS_DIR = fileURLToPath(new URL('../lessons', import.meta.url));
+/** packages/curriculum/lessons, or `$MATHSCRIPT_CURRICULUM_DIR/lessons` (see CATALOG_DIR). */
+export const LESSONS_DIR = process.env.MATHSCRIPT_CURRICULUM_DIR
+  ? join(process.env.MATHSCRIPT_CURRICULUM_DIR, 'lessons')
+  : fileURLToPath(new URL('../lessons', import.meta.url));
 
 export type LessonInline =
   { type: 'text'; value: string; bold?: boolean } | { type: 'math'; latex: string };
