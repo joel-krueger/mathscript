@@ -18,6 +18,6 @@ describe('GET /health', () => {
   it.each(['/health', '/api/health'])('%s returns ok', async (url) => {
     const res = await app.inject({ method: 'GET', url });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ok: true });
+    expect(res.json()).toEqual({ ok: true, version: 'dev' });
   });
 });

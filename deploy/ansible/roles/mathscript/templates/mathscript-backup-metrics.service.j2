@@ -1,0 +1,6 @@
+[Unit]
+Description=MathScript: publish backup facts for Prometheus
+
+[Service]
+Type=oneshot
+ExecStart={{ mathscript_root }}/bin/backup-metrics.sh {{ mathscript_backup_dir }} {{ mathscript_textfile_dir }}

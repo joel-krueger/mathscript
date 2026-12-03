@@ -11,6 +11,9 @@ loadDotenv({ path: rootEnvPath, quiet: true });
 const DEV_SESSION_SECRET = 'dev-only-session-secret-change-me-in-production';
 const DEV_APP_ORIGIN = 'http://localhost:5173';
 
+/** Compose passes `NAME=` as an empty string; treat that as unset. */
+const blankToUndefined = (v: unknown) => (v === '' ? undefined : v);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -41,6 +44,12 @@ const envSchema = z
     EMAIL_FROM: z.string().min(3).default('MathScript <no-reply@localhost>'),
     /** Serve the built web app from this directory (the production image sets it). */
     WEB_DIST_DIR: z.string().min(1).optional(),
+    /** Error tracking (T12.8): a Sentry-protocol DSN, e.g. a GlitchTip project's. Off when unset. */
+    SENTRY_DSN: z.preprocess(blankToUndefined, z.url().optional()),
+    /** Tags errors with the environment, e.g. "staging" or "production". Default: NODE_ENV. */
+    SENTRY_ENVIRONMENT: z.preprocess(blankToUndefined, z.string().min(1).optional()),
+    /** The build being run (the image sets it from the git tag or commit). */
+    APP_VERSION: z.string().min(1).default('dev'),
     TRUST_PROXY: z
       .string()
       .optional()

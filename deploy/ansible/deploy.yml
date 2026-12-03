@@ -1,0 +1,25 @@
+# Deploys a version to app VMs.
+#   ansible-playbook deploy.yml -l production -e tag=v1.1.0
+#   ansible-playbook deploy.yml -l staging -e tag=sha-abc1234
+# Then set deploy_tag in group_vars/production/vars.yml to match, so the inventory says what runs.
+- name: Deploy MathScript
+  hosts: app
+  become: true
+  serial: 1
+  vars:
+    ms_root: /opt/mathscript
+  tasks:
+    - name: A tag is required
+      ansible.builtin.assert:
+        that: tag is defined and tag | length > 0
+        fail_msg: "Pass -e tag=v1.2.3 (or main, or sha-abc1234)"
+
+    - name: Deploy
+      ansible.builtin.command:
+        cmd: "{{ ms_root }}/bin/deploy.sh {{ tag }}"
+      register: out
+      changed_when: true
+
+    - name: Result
+      ansible.builtin.debug:
+        msg: "{{ out.stdout_lines | last }}"

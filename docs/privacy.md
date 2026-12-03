@@ -32,7 +32,11 @@ This file records product decisions. It is not legal advice; have it reviewed be
   teacher or school request deletion (for example for a whole class at the end of a contract), and how is it verified?
 - **Backups.** Deleted data stays in backups until they rotate: nightly backups are kept 14 days by default
   (`BACKUP_KEEP_DAYS`, `docs/operations.md`). Say so in the privacy notice, and keep copies off the machine on the same
-  schedule.
+  schedule. On the self-hosted setup the offsite copy mirrors the same 14 days (docs/deploy.md).
+- **Logs and error reports.** Request logs (ids and status codes, no names or bodies) are kept 30 days in Loki on the
+  monitoring VM. Error reports (type, message with emails removed, stack, route pattern, request id; for browser
+  errors also the page path without ids and the browser name) are kept 90 days in self-hosted GlitchTip. Both stay on
+  our own hardware (docs/deploy.md). List them in the privacy notice.
 
 ## Risks to review before launch
 

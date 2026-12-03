@@ -1,0 +1,9 @@
+[Unit]
+Description=MathScript: copy backups off the VM an hour after the nightly backup
+
+[Timer]
+OnCalendar=*-*-* {{ '%02d' | format((backup_hour | int + 1) % 24) }}:15:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

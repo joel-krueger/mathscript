@@ -1,0 +1,21 @@
+# Creates a MathScript admin on one environment and prints the one-time password.
+#   ansible-playbook create-admin.yml -l production -e email=ops@example.com -e "name='Ops Person'"
+- name: Create an admin
+  hosts: app
+  become: true
+  vars:
+    ms_root: /opt/mathscript
+  tasks:
+    - name: Create
+      ansible.builtin.shell:
+        cmd: >-
+          TAG="$(cat .deployed-tag)" docker compose -f docker-compose.prod.yml --env-file .env.prod
+          run --rm --no-deps api node dist/cli/create-admin.js --email {{ email | quote }} --name {{ name | quote }}
+        chdir: "{{ ms_root }}"
+      register: out
+      changed_when: true
+      no_log: false
+
+    - name: The password (shown once)
+      ansible.builtin.debug:
+        msg: "{{ out.stdout_lines }}"

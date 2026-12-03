@@ -1,0 +1,22 @@
+# Example: MathScript behind an existing Traefik (file provider, dynamic config).
+http:
+  routers:
+    mathscript:
+      rule: Host(`mathscript.example`)
+      entryPoints: [websecure]
+      service: mathscript
+      tls: { certResolver: letsencrypt }
+    mathscript-staging:
+      rule: Host(`staging.mathscript.example`)
+      entryPoints: [websecure]
+      service: mathscript-staging
+      tls: { certResolver: letsencrypt }
+  services:
+    mathscript:
+      loadBalancer:
+        servers: [{ url: "http://10.0.20.12:3000" }]
+        healthCheck: { path: /health, interval: 30s }
+    mathscript-staging:
+      loadBalancer:
+        servers: [{ url: "http://10.0.20.11:3000" }]
+        healthCheck: { path: /health, interval: 30s }

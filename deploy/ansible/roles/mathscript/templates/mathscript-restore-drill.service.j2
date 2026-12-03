@@ -1,0 +1,8 @@
+[Unit]
+Description=MathScript: restore the newest backup into a scratch database and check it
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart={{ mathscript_root }}/bin/restore-drill.sh {{ mathscript_textfile_dir }}

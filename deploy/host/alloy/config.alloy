@@ -1,0 +1,37 @@
+// Ships the logs of every container on this VM to Loki, labelled by compose project and service,
+// plus env (staging/production) and host. Log lines stay as written (pino JSON for the API); parse
+// them at query time with `| json`. Labels stay few, so Loki stays fast.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "project"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.write.monitoring.receiver]
+}
+
+loki.write "monitoring" {
+  endpoint {
+    url = sys.env("LOKI_URL")
+  }
+  external_labels = {
+    env  = sys.env("MS_ENV"),
+    host = sys.env("MS_HOST"),
+  }
+}

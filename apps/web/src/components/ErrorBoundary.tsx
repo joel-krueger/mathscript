@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { isApiError } from '../lib/api';
+import { reportError } from '../lib/errorReporting';
 
 type Props = { children: ReactNode };
 type State = { error: Error | null };
@@ -14,6 +15,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error('Unhandled UI error', error, info.componentStack);
+    // Failed API calls are already logged (and, if 5xx, reported) by the server.
+    if (import.meta.env.PROD && !isApiError(error)) reportError(error);
   }
 
   reset = () => {

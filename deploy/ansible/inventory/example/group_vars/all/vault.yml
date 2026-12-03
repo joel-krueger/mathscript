@@ -1,0 +1,9 @@
+# Encrypt before committing anywhere: ansible-vault encrypt inventory/production-site/group_vars/all/vault.yml
+# A GitHub token with only read:packages, for pulling the images from GHCR.
+vault_ghcr_token: ghp_change_me
+# Private key that may write to offsite_target (only if you set one).
+vault_offsite_ssh_key: ""
+# Alert email (Alertmanager and GlitchTip): an SMTP account.
+vault_alert_smtp_host: smtp.example.com:587
+vault_alert_smtp_username: alerts@mathscript.example
+vault_alert_smtp_password: change-me

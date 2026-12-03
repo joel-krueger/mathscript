@@ -208,7 +208,7 @@ Notes:
 - Status colours follow the dataviz palette and always come with an icon and a label; the chart's orange is below 3:1 contrast, so the table view is there for it.
 - The heatmap defaults to the class grade; in the seed that's Grade 3, which has no active skills yet, so it shows an empty state until the teacher picks Kindergarten.
 
-## Phase 12 — Hardening and deploy 🟡 built except hosting (2026-12-03)
+## Phase 12 — Hardening and deploy 🟡 built; staging and monitoring wait for the VMs (2026-12-03)
 
 | Task | Description | Status | Notes |
 |------|-------------|--------|-------|
@@ -217,8 +217,8 @@ Notes:
 | T12.3 | Password reset | ✅ | Pluggable email (console, memory for tests, SMTP via nodemailer); single-use 30-minute links, hashed; reset signs out everywhere |
 | T12.4 | Load test | ✅ | k6, 100 × 30 students: p95 45 ms with 2 API processes. Queries per answer 24 → 9 (`relationJoins`, one-statement state lock, leaner answer route); `WEB_CONCURRENCY` (node:cluster). No indexes were missing. `load/README.md` |
 | T12.5 | Docker images | ✅ | Multi-stage `Dockerfile` (`api`, `migrate` targets), bundled API, web app served by the API; `docker-compose.prod.yml` runs db, migrate, api, jobs, backup |
-| T12.6 | Staging + backups | 🟡 | Nightly `pg_dump` with 14-day retention, restore script, one restore drill logged in `docs/operations.md`. **Staging waits for the hosting decision** |
-| T12.8 | Monitoring | ⏸ | Waits for the hosting decision |
+| T12.6 | Staging + backups | 🟡 | Self-hosted (`docs/deploy.md`): Proxmox VM script, Ansible roles (hardening, firewall, Docker, app, monitoring), GHCR images from CI, `deploy.sh` with health-checked deploys, staging auto-follows `main`, offsite rsync, weekly automated restore drill. Rehearsed in one container. **Done when it runs on the real VMs** |
+| T12.8 | Monitoring | 🟡 | GlitchTip error tracking (API 5xx + browser errors via `/api/client-errors`, scrubbed), Prometheus + blackbox uptime/TLS, Loki logs (30 days) with 5xx-rate and p95 alerts, backup/disk/Postgres alerts, Grafana dashboard, email + optional chat alerts. Rehearsal: a deliberate error reached GlitchTip and fired an emailed alert. **Repeat on staging** |
 | T12.9 | Scheduled jobs | ✅ | `jobs` service runs cleanup every 60 min (expired sessions, invites, transfer codes, spent verification codes); integration tested |
 | T12.10 | Data deletion | ✅ | Parent deletes a child's data, adults delete their own account, admin support tool; 6-digit emailed code; `deletion_log` with hashed ids |
 
@@ -227,7 +227,10 @@ Notes:
 - Rate limits are counted per API process, so with 2 processes a client gets up to twice the limit (`docs/security.md`).
 - Email addresses still aren't verified at sign-up; reset and deletion prove control of the address when used.
 
-## Next up: hosting decision (PLAN section 7, decision 5), then T12.6 staging and T12.8 monitoring
+## Next up: create the VMs and run `deploy/ansible/site.yml` (docs/deploy.md), then the T12.8 check on staging
+
+## Self-hosted deploy (2026-12-03)
+Hosting decided: self-hosted on Proxmox (PLAN section 7, decision 5). Built `deploy/` (Ansible, host scripts, monitoring stack, proxy examples, VM script), `.github/workflows/images.yml`, app error reporting and `/health` version. A full rehearsal in one container found and fixed: an empty `SENTRY_DSN` stopping the API, the deploy health check ignoring `API_BIND`, browser errors reaching the tracker as "Non-error thrown", and `docker exec` backups being world-readable.
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

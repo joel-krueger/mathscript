@@ -3,11 +3,19 @@
 #   cp .env.prod.example .env.prod   # then fill in the secrets
 #   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 #
+# On the staging and production VMs the images come from GHCR instead (IMAGE_PREFIX, TAG) and
+# deploy/host/bin/deploy.sh runs this file; see docs/deploy.md.
+#
 # Services: db (Postgres), migrate (migrations + catalog sync, then exits), api (API + web app),
 # jobs (scheduled cleanup), backup (nightly pg_dump). Put a TLS-terminating proxy or load balancer in
 # front of the api port; see docs/operations.md.
 
 name: mathscript
+
+# Rotated container logs (Alloy ships them to Loki on the monitoring VM).
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
 
 x-db-env: &db-env
   DATABASE_URL: postgresql://mathscript:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/mathscript
@@ -22,11 +30,15 @@ x-app-env: &app-env
   SMTP_URL: ${SMTP_URL:?set SMTP_URL}
   EMAIL_FROM: ${EMAIL_FROM:-MathScript <no-reply@localhost>}
   LOG_LEVEL: ${LOG_LEVEL:-info}
+  # Error tracking (T12.8): a GlitchTip project's DSN. Off when empty.
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
 
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: mathscript
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -41,28 +53,32 @@ services:
 
   migrate:
     build: { context: ., target: migrate }
-    image: mathscript-migrate:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-mathscript}-migrate:${TAG:-latest}
     environment: *db-env
     depends_on:
       db: { condition: service_healthy }
     restart: "no"
+    logging: *logging
 
   api:
     build: { context: ., target: api }
-    image: mathscript-api:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-mathscript}-api:${TAG:-latest}
     restart: unless-stopped
+    logging: *logging
     environment:
       <<: *app-env
       # API processes (one CPU core each). Two kept 100 classes × 30 students under 150 ms (T12.4).
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
     ports:
-      - "${API_PORT:-3000}:3000"
+      # API_BIND: the VM address your reverse proxy reaches (all interfaces by default).
+      - "${API_BIND:-0.0.0.0}:${API_PORT:-3000}:3000"
     depends_on:
       migrate: { condition: service_completed_successfully }
 
   jobs:
-    image: mathscript-api:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-mathscript}-api:${TAG:-latest}
     restart: unless-stopped
+    logging: *logging
     command: ["node", "--enable-source-maps", "dist/cli/jobs.js", "--every", "60"]
     environment: *app-env
     healthcheck: { disable: true }
@@ -72,6 +88,7 @@ services:
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logging
     entrypoint: ["/scripts/schedule.sh"]
     environment:
       PGHOST: db

@@ -1,0 +1,93 @@
+- name: Settings are written single-quoted, so they can't contain a single quote
+  ansible.builtin.assert:
+    that: '"''" not in (item | string)'
+    fail_msg: A setting contains a single quote; choose another value.
+    quiet: true
+  loop:
+    - "{{ vault_grafana_admin_password }}"
+    - "{{ vault_glitchtip_secret_key }}"
+    - "{{ vault_glitchtip_db_password }}"
+    - "{{ vault_alert_smtp_password }}"
+    - "{{ vault_alert_smtp_username }}"
+    - "{{ alert_email_from }}"
+  no_log: true
+
+- name: Make directories
+  ansible.builtin.file:
+    path: "{{ monitoring_root }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["", alertmanager, prometheus/targets]
+
+- name: Copy the monitoring stack from this repository
+  ansible.builtin.copy:
+    src: "{{ monitoring_repo_root }}/deploy/monitoring/"
+    dest: "{{ monitoring_root }}/"
+    mode: preserve
+  register: monitoring_stack_files
+
+- name: Write settings (.env)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ monitoring_root }}/.env"
+    mode: "0600"
+  no_log: true
+  register: monitoring_env_file
+
+- name: Write Alertmanager's config
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: "{{ monitoring_root }}/alertmanager/alertmanager.yml"
+    mode: "0640"
+  register: monitoring_am_config
+
+- name: Write Prometheus targets from the inventory
+  ansible.builtin.template:
+    src: "targets/{{ item }}.yml.j2"
+    dest: "{{ monitoring_root }}/prometheus/targets/{{ item }}.yml"
+    mode: "0644"
+  loop: [node, postgres, health, public]
+
+- name: Firewall
+  ansible.builtin.include_role:
+    name: docker
+    tasks_from: firewall
+  vars:
+    docker_app_sources: "{{ groups['app'] | map('extract', hostvars, 'ansible_host') | list }}"
+    docker_published_ports:
+      # Loki: logs pushed by the app VMs
+      - port: 3100
+        sources: "{{ docker_app_sources }}"
+      # Grafana
+      - port: 3000
+        sources: "{{ admin_networks + reverse_proxy_addresses }}"
+      # GlitchTip (the APIs report here)
+      - port: 8000
+        sources: "{{ admin_networks + reverse_proxy_addresses + docker_app_sources }}"
+      # Prometheus
+      - port: 9090
+        sources: "{{ admin_networks }}"
+      # Alertmanager
+      - port: 9093
+        sources: "{{ admin_networks }}"
+
+- name: "Firewall: node_exporter (host network) from Prometheus's container network"
+  community.general.ufw:
+    rule: allow
+    port: "9100"
+    proto: tcp
+    src: 172.16.0.0/12
+
+- name: Start the stack
+  ansible.builtin.command:
+    cmd: docker compose up -d --remove-orphans
+    chdir: "{{ monitoring_root }}"
+  register: monitoring_up
+  changed_when: "'Started' in monitoring_up.stderr or 'Recreated' in monitoring_up.stderr"
+
+- name: Restart services whose config changed
+  ansible.builtin.command:
+    cmd: docker compose restart prometheus alertmanager loki grafana blackbox
+    chdir: "{{ monitoring_root }}"
+  when: monitoring_stack_files.changed or monitoring_am_config.changed or monitoring_env_file.changed
+  changed_when: true

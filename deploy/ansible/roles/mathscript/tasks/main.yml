@@ -1,0 +1,149 @@
+- name: Settings are written single-quoted, so they can't contain a single quote
+  ansible.builtin.assert:
+    that: '"''" not in (item | string)'
+    fail_msg: A setting contains a single quote; choose another value.
+    quiet: true
+  loop:
+    - "{{ vault_postgres_password }}"
+    - "{{ vault_session_secret }}"
+    - "{{ vault_smtp_url }}"
+    - "{{ vault_sentry_dsn }}"
+    - "{{ email_from }}"
+  no_log: true
+
+- name: Make directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - { path: "{{ mathscript_root }}" }
+    - { path: "{{ mathscript_root }}/bin" }
+    - { path: "{{ mathscript_root }}/alloy" }
+    - { path: "{{ mathscript_root }}/docker/backup" }
+    - { path: "{{ mathscript_backup_dir }}", mode: "0750" }
+    - { path: "{{ mathscript_textfile_dir }}" }
+    - { path: /etc/mathscript, mode: "0700" }
+
+- name: Copy the stack and scripts from this repository
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode | default('0644') }}"
+  loop:
+    - src: "{{ mathscript_repo_root }}/docker-compose.prod.yml"
+      dest: "{{ mathscript_root }}/docker-compose.prod.yml"
+    - src: "{{ mathscript_repo_root }}/docker/backup/"
+      dest: "{{ mathscript_root }}/docker/backup/"
+      mode: "0755"
+    - src: "{{ mathscript_repo_root }}/deploy/host/bin/"
+      dest: "{{ mathscript_root }}/bin/"
+      mode: "0755"
+    - src: "{{ mathscript_repo_root }}/deploy/host/agents.compose.yml"
+      dest: "{{ mathscript_root }}/agents.compose.yml"
+    - src: "{{ mathscript_repo_root }}/deploy/host/alloy/config.alloy"
+      dest: "{{ mathscript_root }}/alloy/config.alloy"
+  register: mathscript_stack_files
+
+- name: Write the app settings (.env.prod)
+  ansible.builtin.template:
+    src: env.prod.j2
+    dest: "{{ mathscript_root }}/.env.prod"
+    mode: "0600"
+  no_log: true
+  register: mathscript_app_env
+
+- name: Write the agents' settings (.env.agents)
+  ansible.builtin.template:
+    src: env.agents.j2
+    dest: "{{ mathscript_root }}/.env.agents"
+    mode: "0600"
+  no_log: true
+  register: mathscript_agents_env
+
+- name: Log in to GHCR (read-only token)
+  ansible.builtin.command:
+    cmd: docker login ghcr.io --username {{ ghcr_username }} --password-stdin
+    stdin: "{{ vault_ghcr_token }}"
+  changed_when: false
+  no_log: true
+
+- name: Install the off-site backup key
+  ansible.builtin.copy:
+    dest: /etc/mathscript/offsite_key
+    content: "{{ vault_offsite_ssh_key }}\n"
+    mode: "0600"
+  when: offsite_target | length > 0
+  no_log: true
+
+- name: Install systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - mathscript-auto-update.service
+    - mathscript-auto-update.timer
+    - mathscript-backup-metrics.service
+    - mathscript-backup-metrics.timer
+    - mathscript-offsite.service
+    - mathscript-offsite.timer
+    - mathscript-restore-drill.service
+    - mathscript-restore-drill.timer
+  notify: Reload systemd
+
+- name: "Firewall: the reverse proxy and monitoring may reach the app; monitoring the exporters"
+  ansible.builtin.include_role:
+    name: docker
+    tasks_from: firewall
+  vars:
+    docker_published_ports:
+      - { port: "{{ api_port }}", sources: "{{ reverse_proxy_addresses + [monitoring_address] }}" }
+      - { port: 9187, sources: ["{{ monitoring_address }}"] }
+
+- name: "Firewall: node_exporter (host network) from the monitoring VM"
+  community.general.ufw:
+    rule: allow
+    port: "9100"
+    proto: tcp
+    src: "{{ monitoring_address }}"
+
+- name: Apply handlers before deploying
+  ansible.builtin.meta: flush_handlers
+
+- name: Is a version deployed already?
+  ansible.builtin.stat:
+    path: "{{ mathscript_root }}/.deployed-tag"
+  register: mathscript_deployed
+
+- name: First deploy
+  ansible.builtin.command:
+    cmd: "{{ mathscript_root }}/bin/deploy.sh {{ deploy_tag }}"
+  when: not mathscript_deployed.stat.exists
+  changed_when: true
+
+- name: Settings changed, so restart the deployed version with them
+  ansible.builtin.shell:
+    cmd: '{{ mathscript_root }}/bin/deploy.sh "$(cat {{ mathscript_root }}/.deployed-tag)"'
+  when: mathscript_deployed.stat.exists and mathscript_app_env.changed
+  changed_when: true
+
+- name: Start the monitoring agents
+  ansible.builtin.command:
+    cmd: >-
+      docker compose -f agents.compose.yml --env-file .env.agents up -d --remove-orphans
+      {{ '--force-recreate' if (mathscript_stack_files.changed or mathscript_agents_env.changed) else '' }}
+    chdir: "{{ mathscript_root }}"
+  register: mathscript_agents
+  changed_when: "'Started' in mathscript_agents.stderr or 'Recreated' in mathscript_agents.stderr"
+
+- name: Enable timers
+  ansible.builtin.systemd:
+    name: "{{ item.name }}"
+    enabled: "{{ item.enabled }}"
+    state: "{{ 'started' if item.enabled else 'stopped' }}"
+  loop:
+    - { name: mathscript-auto-update.timer, enabled: "{{ auto_update | bool }}" }
+    - { name: mathscript-backup-metrics.timer, enabled: true }
+    - { name: mathscript-offsite.timer, enabled: "{{ offsite_target | length > 0 }}" }
+    - { name: mathscript-restore-drill.timer, enabled: true }

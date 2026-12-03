@@ -1,0 +1,12 @@
+# URLs people use for the monitoring UIs (through your reverse proxy, or the VM's LAN address).
+grafana_url: http://10.0.20.10:3000
+glitchtip_url: http://10.0.20.10:8000
+prometheus_url: http://10.0.20.10:9090
+alertmanager_url: http://10.0.20.10:9093
+metrics_retention: 30d
+# Logs are kept 30 days (docs/privacy.md).
+log_retention: 720h
+glitchtip_event_days: 90
+# Optional chat alerts: a Discord or Slack-compatible incoming webhook URL ("" = email only).
+alert_webhook_url: ""
+alert_webhook_kind: discord # discord | slack

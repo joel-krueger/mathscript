@@ -1,0 +1,162 @@
+# The monitoring VM: metrics, logs, alerts and error tracking for staging and production.
+#   prometheus    scrapes the app VMs' exporters and probes /health (targets/ is written by Ansible)
+#   alertmanager  sends alerts (email, optional chat webhook)
+#   loki          stores logs shipped by Alloy on the app VMs; its ruler alerts on 5xx rate and latency
+#   blackbox      probes /health over the LAN and the public URL (TLS expiry too)
+#   grafana       dashboards and log search
+#   glitchtip     error tracking (Sentry protocol): the API's errors and browser errors
+# Settings and secrets come from .env (written by Ansible). Started with: docker compose up -d
+
+name: monitoring
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-glitchtip-env: &glitchtip-env
+  DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD:?}@glitchtip-db:5432/glitchtip
+  REDIS_URL: redis://glitchtip-valkey:6379/0
+  SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?set GLITCHTIP_SECRET_KEY}
+  PORT: "8000"
+  GLITCHTIP_DOMAIN: ${GLITCHTIP_URL:?set GLITCHTIP_URL}
+  DEFAULT_FROM_EMAIL: ${ALERT_EMAIL_FROM:?}
+  EMAIL_URL: ${GLITCHTIP_EMAIL_URL:-consolemail://}
+  ENABLE_USER_REGISTRATION: "false"
+  # Error events hold no names (docs/privacy.md); keep them 90 days.
+  GLITCHTIP_MAX_EVENT_LIFE_DAYS: ${GLITCHTIP_EVENT_DAYS:-90}
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    logging: *logging
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${METRICS_RETENTION:-30d}
+      - --web.external-url=${PROMETHEUS_URL:-http://localhost:9090}
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports: ["${BIND:-0.0.0.0}:9090:9090"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    logging: *logging
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=${ALERTMANAGER_URL:-http://localhost:9093}
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    ports: ["${BIND:-0.0.0.0}:9093:9093"]
+
+  loki:
+    image: grafana/loki:3.5.3
+    restart: unless-stopped
+    logging: *logging
+    command: [-config.file=/etc/loki/config.yml, "-config.expand-env=true"]
+    environment:
+      LOG_RETENTION: ${LOG_RETENTION:-720h}
+    volumes:
+      - ./loki/config.yml:/etc/loki/config.yml:ro
+      - ./loki/rules:/etc/loki/rules:ro
+      - loki-data:/loki
+    ports: ["${BIND:-0.0.0.0}:3100:3100"]
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    logging: *logging
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=${BIND:-0.0.0.0}:9100
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)
+    volumes:
+      - /:/host:ro,rslave
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0
+    restart: unless-stopped
+    logging: *logging
+    command: [--config.file=/etc/blackbox/blackbox.yml]
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_SERVER_ROOT_URL: ${GRAFANA_URL:-http://localhost:3000}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["${BIND:-0.0.0.0}:3000:3000"]
+
+  glitchtip-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: ${GLITCHTIP_DB_PASSWORD:?set GLITCHTIP_DB_PASSWORD}
+      POSTGRES_DB: glitchtip
+    volumes:
+      - glitchtip-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip -d glitchtip"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  glitchtip-valkey:
+    image: valkey/valkey:8.1-alpine
+    restart: unless-stopped
+    logging: *logging
+
+  glitchtip-migrate:
+    image: glitchtip/glitchtip:v5.1
+    command: ./bin/run-migrate.sh
+    environment: *glitchtip-env
+    logging: *logging
+    depends_on:
+      glitchtip-db: { condition: service_healthy }
+    restart: "no"
+
+  glitchtip:
+    image: glitchtip/glitchtip:v5.1
+    restart: unless-stopped
+    logging: *logging
+    environment: *glitchtip-env
+    depends_on:
+      glitchtip-migrate: { condition: service_completed_successfully }
+      glitchtip-valkey: { condition: service_started }
+    ports: ["${BIND:-0.0.0.0}:8000:8000"]
+
+  glitchtip-worker:
+    image: glitchtip/glitchtip:v5.1
+    restart: unless-stopped
+    logging: *logging
+    command: ./bin/run-celery-with-beat.sh
+    environment: *glitchtip-env
+    depends_on:
+      glitchtip-migrate: { condition: service_completed_successfully }
+      glitchtip-valkey: { condition: service_started }
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  loki-data:
+  grafana-data:
+  glitchtip-db:

@@ -1,0 +1,5 @@
+# Written by Ansible from the inventory: the public URL, through the reverse proxy.
+{% for host in groups['app'] %}
+- targets: ["{{ hostvars[host].app_origin }}/health"]
+  labels: { env: {{ hostvars[host].ms_env }}, host: {{ host }} }
+{% endfor %}

@@ -1,0 +1,5 @@
+# Encrypt before committing anywhere: ansible-vault encrypt inventory/production-site/group_vars/production/vault.yml
+vault_postgres_password: change-me-production-db
+vault_session_secret: change-me-production-at-least-32-characters-long
+vault_smtp_url: smtps://user:password@smtp.example.com:465
+vault_sentry_dsn: ""

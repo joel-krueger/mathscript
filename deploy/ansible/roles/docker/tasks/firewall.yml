@@ -1,0 +1,21 @@
+# Docker publishes ports with its own iptables rules, ahead of ufw, so ufw alone can't restrict
+# them. These DOCKER-USER rules do: for each published port, only the listed sources may open new
+# connections from outside the VM. Pass `docker_published_ports`:
+#   - { port: 3000, sources: [10.0.20.2] }
+- name: Restrict published container ports (DOCKER-USER)
+  ansible.builtin.blockinfile:
+    path: /etc/ufw/after.rules
+    marker: "# {mark} MATHSCRIPT DOCKER-USER"
+    block: |
+      *filter
+      :DOCKER-USER - [0:0]
+      -A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+      {% for p in docker_published_ports %}
+      {% for src in p.sources %}
+      -A DOCKER-USER -i {{ ansible_default_ipv4.interface }} -s {{ src }} -p tcp -m conntrack --ctorigdstport {{ p.port }} --ctstate NEW -j RETURN
+      {% endfor %}
+      -A DOCKER-USER -i {{ ansible_default_ipv4.interface }} -p tcp -m conntrack --ctorigdstport {{ p.port }} --ctstate NEW -j DROP
+      {% endfor %}
+      -A DOCKER-USER -j RETURN
+      COMMIT
+  notify: Reload ufw

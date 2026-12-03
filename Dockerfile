@@ -10,6 +10,8 @@
 #   docker build --secret id=extra_ca,src=/path/to/ca.pem --build-arg HTTPS_PROXY=... .
 
 ARG NODE_IMAGE=node:22-bookworm-slim
+# The build's version (git tag or commit, set by CI): shown by /health, tagged on reported errors.
+ARG APP_VERSION=dev
 
 FROM ${NODE_IMAGE} AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
@@ -26,6 +28,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=secret,id=extra_c
     if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY . .
+ARG APP_VERSION
+ENV VITE_APP_VERSION=${APP_VERSION}
 RUN pnpm --filter @mathscript/api db:generate \
  && pnpm --filter @mathscript/api build \
  && pnpm --filter @mathscript/web build \
@@ -42,7 +46,11 @@ USER node
 CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/cli/catalog-sync.js"]
 
 FROM ${NODE_IMAGE} AS api
+ARG APP_VERSION
+LABEL org.opencontainers.image.source="https://github.com/joel-krueger/mathscript" \
+      org.opencontainers.image.version="${APP_VERSION}"
 ENV NODE_ENV=production \
+    APP_VERSION=${APP_VERSION} \
     HOST=0.0.0.0 \
     PORT=3000 \
     WEB_DIST_DIR=/app/web \

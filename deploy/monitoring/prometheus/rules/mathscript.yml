@@ -1,0 +1,119 @@
+# Alert rules for the MathScript VMs. severity: critical pages (email + chat), warning emails.
+# Every alert carries `env` (staging/production) from the target labels.
+groups:
+  - name: availability
+    rules:
+      - alert: AppDown
+        expr: probe_success{job="health"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "MathScript {{ $labels.env }} is down"
+          description: "/health on {{ $labels.instance }} has failed for 2 minutes."
+
+      - alert: PublicUrlDown
+        expr: probe_success{job="public"} == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }} is unreachable from the monitoring VM"
+          description: "The public URL (through the reverse proxy) has failed for 5 minutes. If /health on the VM is fine, check the proxy, DNS or certificate."
+
+      - alert: TlsCertificateExpiring
+        expr: probe_ssl_earliest_cert_expiry{job="public"} - time() < 14 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in under 14 days"
+
+      - alert: ExporterDown
+        expr: up{job=~"node|postgres"} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }} metrics missing from {{ $labels.env }} ({{ $labels.instance }})"
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Postgres is down on {{ $labels.env }}"
+
+  - name: capacity
+    rules:
+      - alert: DiskFilling
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"} < 0.15
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.env }}: {{ $labels.mountpoint }} is over 85% full"
+
+      - alert: DiskAlmostFull
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"} < 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.env }}: {{ $labels.mountpoint }} is over 95% full"
+
+      - alert: HighMemory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.env }}: under 10% memory available"
+
+      - alert: HighCpu
+        expr: 1 - avg by (env, instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.9
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.env }}: CPU over 90% for 15 minutes (consider more cores and WEB_CONCURRENCY)"
+
+      - alert: PostgresConnectionsHigh
+        expr: sum by (env) (pg_stat_activity_count) / on (env) max by (env) (pg_settings_max_connections) > 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.env }}: Postgres connections over 80% of max_connections"
+
+  - name: backups
+    rules:
+      - alert: BackupMissing
+        expr: time() - mathscript_backup_last_timestamp_seconds > 30 * 3600
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: "No new backup on {{ $labels.env }} for over 30 hours"
+
+      - alert: BackupMetricsMissing
+        expr: absent_over_time(mathscript_backup_count[2h]) and on () (count(up{job="node"} == 1) > 0)
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "Backup facts aren't being published (mathscript-backup-metrics.timer)"
+
+      - alert: BackupSuspiciouslySmall
+        expr: mathscript_backup_last_size_bytes < 10 * 1024
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "The newest backup on {{ $labels.env }} is under 10 KB"
+
+      - alert: OffsiteCopyStale
+        expr: time() - mathscript_offsite_sync_last_success_timestamp_seconds > 30 * 3600
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Backups on {{ $labels.env }} haven't been copied off the VM for over 30 hours"
+
+      - alert: RestoreDrillStale
+        expr: time() - mathscript_restore_drill_last_success_timestamp_seconds > 8 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "No successful restore drill on {{ $labels.env }} in 8 days"

@@ -1,0 +1,4 @@
+mathscript_root: /opt/mathscript
+mathscript_backup_dir: /srv/mathscript/backups
+mathscript_textfile_dir: /var/lib/node_exporter/textfile
+mathscript_repo_root: "{{ playbook_dir }}/../.."

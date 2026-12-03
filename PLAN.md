@@ -989,7 +989,7 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 ### Phase 12: Hardening and deploy
 
-> Status (2026-12-03): T12.1–T12.5, T12.9 and T12.10 done; T12.6 backups and a restore drill done, staging waits for the hosting decision, as does T12.8. T12.4 passes with two API processes (`WEB_CONCURRENCY=2`) at 5–15 seconds per answer; see `load/README.md`. E2E setup applies migrations rather than resetting the database.
+> Status (2026-12-03): T12.1–T12.5, T12.9 and T12.10 done. Hosting decided (self-hosted, section 7 decision 5): T12.6 and T12.8 are built and rehearsed end to end in one container (docs/deploy.md); they are done once staging runs on the real VMs and the T12.8 check passes there. T12.4 passes with two API processes (`WEB_CONCURRENCY=2`) at 5–15 seconds per answer; see `load/README.md`. E2E setup applies migrations rather than resetting the database.
 
 **T12.1 End-to-end tests (Playwright)**
 - Depends on: T11.7, T11.8
@@ -1082,7 +1082,7 @@ Decided with the product owner on 2026-12-02. Change a decision here first, then
 | 2 | Grade scope | **K–8.** High school is out of scope. | C7–C9, T5.3b, T5.11 i–l, G21–G34 |
 | 3 | Retries | **One scored attempt per item.** After a wrong answer, show the correct answer and the explanation, then move on. | T7.5, T8.3 |
 | 4 | Student login security | **Codes plus rate limits** (per IP and per class code), and teachers can regenerate codes. No login windows or picture passwords in v1; revisit for K–1 after a pilot. | T2.7, T3.11 |
-| 5 | Hosting | **Decide later.** Keep the deploy host-agnostic (Docker images); choose a host before T12.6. | T12.5, T12.6 |
+| 5 | Hosting | **Self-hosted for phase 1** (decided 2026-12-03): Debian VMs on our own Proxmox, `docker-compose.prod.yml` on each, set up by Ansible; images built by GitHub Actions into GHCR (staging follows `main`, production deploys version tags); our existing reverse proxy terminates TLS; a monitoring VM runs Prometheus, Alertmanager, Loki, Grafana and GlitchTip. See `docs/deploy.md`. | T12.5, T12.6, T12.8 |
 | 6 | Parent notifications | **None in v1** (recommended default, not explicitly confirmed). A weekly email digest is the natural first addition. | — |
 | 7 | Starting point for new students | **Placement test, in M4.** New students take placement before adaptive practice. | T6.8, T7.3b, T8.1 |
 | 8 | Does history follow a student? | **Yes.** One student record across classes and years; current teachers see full history; former teachers lose access. | T2.6, T3.10 |
@@ -1093,6 +1093,5 @@ Decided with the product owner on 2026-12-02. Change a decision here first, then
 
 ### Still open
 
-1. **Hosting target and budget:** needed before T12.6.
-2. **Who writes content?** C-tasks and L-tasks need a teacher or curriculum reviewer, more so now that 6–8 is in scope.
-3. **Privacy follow-ups** (T1.11 is otherwise decided; see `docs/privacy.md`): deletion for students with no linked parent, deletion requested by a school, backup retention, and a legal review of keeping data indefinitely.
+1. **Who writes content?** C-tasks and L-tasks need a teacher or curriculum reviewer, more so now that 6–8 is in scope.
+2. **Privacy follow-ups** (T1.11 is otherwise decided; see `docs/privacy.md`): deletion for students with no linked parent, deletion requested by a school, backup retention, and a legal review of keeping data indefinitely.

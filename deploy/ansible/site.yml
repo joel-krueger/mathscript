@@ -1,0 +1,17 @@
+# Sets up every VM from scratch, and brings them back in line after inventory changes.
+#   ansible-playbook site.yml               # everything
+#   ansible-playbook site.yml -l staging    # one environment
+- name: Base system and Docker
+  hosts: all
+  become: true
+  roles: [base, docker]
+
+- name: Monitoring
+  hosts: monitoring
+  become: true
+  roles: [monitoring]
+
+- name: MathScript
+  hosts: app
+  become: true
+  roles: [mathscript]

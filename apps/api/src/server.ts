@@ -2,6 +2,7 @@ import cluster from 'node:cluster';
 import { loadEnv } from './env.js';
 import { buildApp } from './app.js';
 import { SmtpEmailSender } from './email/index.js';
+import { SentryReporter } from './monitoring/error-reporter.js';
 
 const env = loadEnv();
 
@@ -36,6 +37,16 @@ async function startServer() {
     databaseUrl: env.DATABASE_URL,
     trustProxy: env.TRUST_PROXY,
     webDistDir: env.WEB_DIST_DIR,
+    version: env.APP_VERSION,
+    errorReporter: env.SENTRY_DSN
+      ? new SentryReporter({
+          dsn: env.SENTRY_DSN,
+          environment: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV,
+          release: env.APP_VERSION,
+          onSendError: (err) =>
+            console.error(JSON.stringify({ msg: 'error report not sent', err: String(err) })),
+        })
+      : undefined,
     email:
       env.EMAIL_TRANSPORT === 'smtp' && env.SMTP_URL
         ? new SmtpEmailSender(env.SMTP_URL, env.EMAIL_FROM)
