@@ -55,8 +55,26 @@ Verification: lint, format, typecheck, build pass; all tests pass; Chromium smok
 
 Follow-ups recorded in `PLAN.md`: T3.10 must end old enrollments; T3.11 must delete the class's sessions.
 
-## Next up: Phase 3 — Rosters and accounts
-Ready to start: T3.1. Also unblocked: P4 catalog (T4.1–T4.3), P5 generator framework (T5.1).
+## Phase 3 — Rosters and accounts ✅ complete (2026-12-02)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T3.1 | Class CRUD + archive | ✅ | CSPRNG class codes, retried on collision; archiving signs students out but keeps enrollments (teacher keeps read access) |
+| T3.2 | Manage students | ✅ | Generated (1000–9999) or chosen codes; removal ends the enrollment only; changing a code ends that student's sessions |
+| T3.3 | Bulk add | ✅ | Accepts "First Last", "First L.", "Last, First"; all-or-nothing with per-line errors; max 60 per paste |
+| T3.4 | Parent invites | ✅ | Conditional-update redemption; distinct errors for unknown/used/expired; redeeming a child already linked leaves the code unused |
+| T3.5 | List endpoints | ✅ | `GET /parent/children`, `GET /classes/:id/students` |
+| T3.6 | Teacher class list | ✅ | Create-class form defaults to the browser's time zone |
+| T3.7 | Roster page | ✅ | Add one / paste a list, per-student actions, printable login cards |
+| T3.8 | Parent invite flow | ✅ | Printable invite slip; parent "Add a child" page |
+| T3.9 | Parent home | ✅ | One card per child (class names); progress in P11 |
+| T3.10 | Moves | ✅ | Move within a teacher (keeps the code if free); transfer codes end enrollments in the issuing teacher's classes; new year copies co-teachers, bumps student grades (max 8), ends old enrollments. Grade 8 can't start a new year |
+| T3.11 | Regenerate codes | ✅ | Class code ends all class sessions; student code ends that student's |
+
+Verification: lint, format, typecheck, build pass; 303 tests pass; Chromium smoke test against the real API (create class, bulk + single add, invite → parent redeems on phone, login cards incl. print view, student login then class-code regeneration signs them out, new year keeps codes; no overflow on phone).
+
+## Next up: Phase 4 — Skill catalog
+Ready to start: T4.1. Also unblocked: P5 generator framework (T5.1).
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

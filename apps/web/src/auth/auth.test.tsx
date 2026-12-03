@@ -35,9 +35,12 @@ describe('protected routes (T2.8)', () => {
   });
 
   it('sends a signed-in user with another role to their own home', async () => {
-    stubApi({ 'GET /auth/me': { body: { auth: parentAuth } } });
+    stubApi({
+      'GET /auth/me': { body: { auth: parentAuth } },
+      'GET /parent/children': { body: { children: [] } },
+    });
     renderApp('/teacher');
-    expect(await screen.findByText(/Your children will appear here/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Add your child' })).toBeTruthy();
   });
 
   it('sends a student away from teacher pages', async () => {

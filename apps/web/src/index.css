@@ -1,1 +1,20 @@
 @import 'tailwindcss';
+
+/*
+ * Printing: when the page shows a code slip (.print-area, e.g. a parent invite), print only that
+ * slip. Pages without one (login cards) print normally, with `print:hidden` hiding the chrome.
+ */
+@media print {
+  body:has(.print-area) * {
+    visibility: hidden;
+  }
+  body:has(.print-area) .print-area,
+  body:has(.print-area) .print-area * {
+    visibility: visible;
+  }
+  body:has(.print-area) .print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+}

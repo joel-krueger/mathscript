@@ -1,8 +1,7 @@
 import { useNavigate } from 'react-router';
 import { useAuth, useLogout } from '../auth/auth';
 
-// Placeholder home pages for each role. Real content arrives in later phases (P3 rosters,
-// P8 student UI, P11 dashboards).
+// Placeholder home pages. Real content arrives in later phases (P8 student UI, P12 admin).
 
 function Placeholder({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -10,26 +9,6 @@ function Placeholder({ title, children }: { title: string; children: React.React
       <h2 className="text-2xl font-bold text-slate-800">{title}</h2>
       <div className="mt-3 text-slate-600">{children}</div>
     </section>
-  );
-}
-
-export function TeacherHome() {
-  const { auth } = useAuth();
-  const name = auth?.kind === 'user' ? auth.user.displayName : '';
-  return (
-    <Placeholder title={`Welcome, ${name}`}>
-      <p>Your classes will appear here.</p>
-    </Placeholder>
-  );
-}
-
-export function ParentHome() {
-  const { auth } = useAuth();
-  const name = auth?.kind === 'user' ? auth.user.displayName : '';
-  return (
-    <Placeholder title={`Welcome, ${name}`}>
-      <p>Your children will appear here once you add them with a code from their teacher.</p>
-    </Placeholder>
   );
 }
 
