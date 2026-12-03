@@ -11,6 +11,7 @@ import { TeacherHome } from './routes/teacher/TeacherHome';
 import { LoginPage } from './routes/LoginPage';
 import { NotFoundPage } from './routes/NotFoundPage';
 import { RegisterPage } from './routes/RegisterPage';
+import { SkillCatalogPage } from './routes/SkillCatalogPage';
 import { StudentLoginPage } from './routes/StudentLoginPage';
 
 /** Header account area: the adult's name and "Sign out", or a "Sign in" link. */
@@ -28,7 +29,10 @@ function AccountMenu() {
   }
   return (
     <div className="flex items-center gap-4 text-sm">
-      <span className="text-slate-600">{auth.user.displayName}</span>
+      <Link to="/skills" className="font-semibold text-indigo-600 hover:underline">
+        Skills
+      </Link>
+      <span className="hidden text-slate-600 sm:inline">{auth.user.displayName}</span>
       <button
         type="button"
         onClick={() =>
@@ -112,6 +116,14 @@ export function AppRoutes() {
             element={
               <RequireRole role="admin">
                 <AdminHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/skills"
+            element={
+              <RequireRole role={['teacher', 'parent', 'admin']}>
+                <SkillCatalogPage />
               </RequireRole>
             }
           />
