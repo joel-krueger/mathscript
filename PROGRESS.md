@@ -108,8 +108,26 @@ Notes: generator keys are per skill (no parameters column); the validator will c
 
 Notes: generator backlog G1–G34 (other than the five M3 generators) and visuals d–l remain in the backlog. See `docs/writing-a-generator.md`.
 
-## Next up: Phase 6 — Mastery engine
-Ready to start: T6.1.
+## Phase 6 — Mastery engine ✅ complete (2026-12-03, placement worksheet with Phase 7)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T6.1 | Mastery config | ✅ | `packages/shared/src/mastery/mastery-config.ts`, every threshold documented |
+| T6.2 | `updateSkillState` | ✅ | Pure; table-driven tests for every transition, the first answer, and exactly-at-threshold |
+| T6.3 | Spaced review | ✅ | Only review items move the schedule: correct doubles (max 60 days); wrong restarts at 2 days, or `needs_review` below 0.70. 3-month fake-clock simulation |
+| T6.4 | Struggle detection | ✅ | Lesson once per run of 3 wrong; flag after the lesson (3 wrong of the next 5, or <50% of the last 10 over 2+ days in the class's time zone); never while a flag is unresolved or from answers before the last flag; parent-graded paper ignored |
+| T6.5 | `recordAttempt` | ✅ | `apps/api/src/mastery/`: check → insert attempt → lock and update state → struggle → flag, in one transaction. Unreadable answers aren't stored; a second answer to an item is a 409; concurrent answers are serialized per skill |
+| T6.6 | Frontier | ✅ | Pending/inactive prerequisites count as satisfied when their own prerequisites are; `needs_review` stays on the frontier but satisfies later skills; next grade up when all is mastered |
+| T6.7 | Due reviews | ✅ | Due by the end of today in the class's time zone, most overdue first |
+| T6.8 | Placement | 🟡 partial | Pure parts done (`pickPlacementSkills`, `inferPlacementMastery`, low/on-grade/high fixtures). Building the worksheet and writing states needs T7.3b |
+
+Notes:
+- With the section 3 numbers, one wrong review multiplies the score by 0.7, so it sends any skill whose score is under 1.0 back to `needs_review`. The rule "a wrong review keeps it mastered if the score stays ≥ 0.70" almost never applies. Kept as specified; worth tuning (e.g. a smaller drop for reviews) once there's real data.
+- Lessons are shown only for interactive answers; paper answers entered by a teacher count toward flags but don't record `lesson_viewed_at`.
+- No API routes yet: worksheets (Phase 7) will call `recordAttempt` and the frontier and due-review functions.
+
+## Next up: Phase 7 — Worksheet engine
+Ready to start: T7.1. T6.8's worksheet half joins T7.3b.
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

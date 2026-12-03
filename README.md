@@ -237,6 +237,14 @@ answer type from whole numbers to algebraic expressions. The web app draws probl
 (`apps/web/src/problems/`). Try generators at <http://localhost:5173/dev/generators> while `pnpm dev:web` runs; to
 add one, see [docs/writing-a-generator.md](./docs/writing-a-generator.md).
 
+## Mastery engine
+
+The rules in PLAN section 3 live as pure functions in `packages/shared/src/mastery/` (all numbers in
+`mastery-config.ts`): `updateSkillState` (score, status, spaced review), `detectStruggle` (lessons and teacher
+flags), `getFrontierSkills`, and placement helpers. `apps/api/src/mastery/` connects them to the database:
+`recordAttempt` checks an answer and updates everything in one transaction, and `getDueReviews` lists reviews due
+today in the class's time zone.
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `main`. A single job on

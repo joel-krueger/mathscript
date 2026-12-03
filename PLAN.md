@@ -690,6 +690,8 @@ Done when: each is an SVG component with props matching its T5.4 spec, readable 
 
 ### Phase 6: Mastery engine
 
+> Status (2026-12-03): T6.1–T6.7 done. T6.8's pure parts (sampling skills, inferring mastery) are done; the placement worksheet and state writes land with T7.3b. Frontier: a pending prerequisite is satisfied when its own prerequisites are, and `needs_review` satisfies later skills.
+
 These are pure functions in `packages/shared/src/mastery/`, with no DB access, except T6.5.
 
 **T6.1 Mastery config**
