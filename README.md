@@ -218,6 +218,8 @@ The home page calls `/api/health` and shows "API OK" when the API is reachable.
 | `/teacher`, `/parent`, `/admin`, `/student` | Role home pages; signed-out visitors are sent to the right login page     |
 | `/teacher/classes/:classId`                 | Class roster: add/edit/remove, parent invites, moves, transfers, new year |
 | `/teacher/classes/:classId/cards`           | Printable login cards                                                     |
+| `/teacher/classes/:classId/worksheets/new`  | Assign a worksheet (chosen skills or adaptive, on screen or paper)        |
+| `/teacher/worksheets/:worksheetId`          | One student's worksheet: answers, right answers, times                    |
 | `/parent/add-child`                         | Redeem a parent invite code                                               |
 | `/dev/generators`                           | Generator playground (development builds only)                            |
 
@@ -244,6 +246,24 @@ The rules in PLAN section 3 live as pure functions in `packages/shared/src/maste
 flags), `getFrontierSkills`, and placement helpers. `apps/api/src/mastery/` connects them to the database:
 `recordAttempt` checks an answer and updates everything in one transaction, and `getDueReviews` lists reviews due
 today in the class's time zone.
+
+## Worksheets
+
+Builders in `packages/shared/src/worksheets/` pick each worksheet's skills and seeds (chosen skills, adaptive mix, or
+placement); `apps/api/src/worksheets/` generates and stores the problems. Routes:
+
+| Route                                                  | Who             | What                                                          |
+| ------------------------------------------------------ | --------------- | ------------------------------------------------------------- |
+| `POST /api/worksheets`                                 | Teacher         | One worksheet per student in a class (or `studentIds`)        |
+| `GET /api/classes/:id/worksheets`                      | Teacher         | Assignments with each student's progress                      |
+| `GET /api/worksheets/:id`                              | Teacher, parent | Review with answers and times                                 |
+| `POST /api/worksheets/:id/cancel`                      | Teacher         | Cancel one worksheet                                          |
+| `POST /api/classes/:id/assignments/:batchId/cancel`    | Teacher         | Cancel an assignment's open worksheets                        |
+| `POST /api/classes/:id/students/:studentId/placement`  | Teacher         | Re-run a student's placement                                  |
+| `GET /api/me/worksheets`, `GET /api/me/worksheets/:id` | Student         | Assigned worksheets; one worksheet without answers            |
+| `POST /api/me/worksheets/:id/items/:itemId/answer`     | Student         | Answer one item (once)                                        |
+| `POST /api/me/worksheets/:id/complete`                 | Student         | Finish and get the summary                                    |
+| `POST /api/me/practice`                                | Student         | Placement first, then the current or a new adaptive worksheet |
 
 ## CI
 

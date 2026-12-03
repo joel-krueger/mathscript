@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router';
 import { useAuth, useLogout } from '../auth/auth';
+import { MyWorksheets } from '../worksheets/MyWorksheets';
 
 // Placeholder home pages. Real content arrives in later phases (P8 student UI, P12 admin).
 
@@ -30,7 +31,9 @@ export function StudentHome() {
     <section className="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200 sm:p-10">
       <h2 className="text-4xl font-bold text-indigo-600">Hi, {auth.student.firstName}!</h2>
       <p className="mt-2 text-xl text-slate-600">{auth.className}</p>
-      <p className="mt-8 text-lg text-slate-500">Your worksheets will show up here.</p>
+      <div className="mt-8">
+        <MyWorksheets />
+      </div>
       <button
         type="button"
         onClick={() =>

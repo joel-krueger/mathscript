@@ -66,6 +66,7 @@ export async function recordAttempt(
         select: {
           studentId: true,
           createdByRole: true,
+          source: true,
           status: true,
           class: { select: { timezone: true } },
         },
@@ -143,12 +144,16 @@ export async function recordAttempt(
       const unresolved = await tx.flag.count({
         where: { studentId, skillId, status: { not: 'resolved' } },
       });
-      const struggle = detectStruggle(recent, {
-        lessonViewedAt: state.lessonViewedAt,
-        hasUnresolvedFlag: unresolved > 0,
-        lastFlagAt: lastFlag?.createdAt ?? null,
-        timeZone,
-      });
+      // Placement is a test of what the student already knows: no lessons or flags there.
+      const struggle =
+        item.worksheet.source === 'placement'
+          ? { showLesson: false, raiseFlag: false, reason: undefined }
+          : detectStruggle(recent, {
+              lessonViewedAt: state.lessonViewedAt,
+              hasUnresolvedFlag: unresolved > 0,
+              lastFlagAt: lastFlag?.createdAt ?? null,
+              timeZone,
+            });
 
       // Lessons are shown on screen, so only interactive answers trigger one.
       const showLesson = struggle.showLesson && input.source === 'interactive';

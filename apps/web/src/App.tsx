@@ -7,6 +7,8 @@ import { AdminHome, StudentHome } from './routes/HomePages';
 import { AddChildPage } from './routes/parent/AddChildPage';
 import { ParentHome } from './routes/parent/ParentHome';
 import { ClassPage } from './routes/teacher/ClassPage';
+import { CreateWorksheetPage } from './routes/teacher/CreateWorksheetPage';
+import { WorksheetReviewPage } from './routes/teacher/WorksheetReviewPage';
 import { LoginCards } from './routes/teacher/LoginCards';
 import { TeacherHome } from './routes/teacher/TeacherHome';
 import { LoginPage } from './routes/LoginPage';
@@ -94,6 +96,22 @@ export function AppRoutes() {
             element={
               <RequireRole role="teacher">
                 <ClassPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/classes/:classId/worksheets/new"
+            element={
+              <RequireRole role="teacher">
+                <CreateWorksheetPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/worksheets/:worksheetId"
+            element={
+              <RequireRole role={['teacher', 'parent', 'admin']}>
+                <WorksheetReviewPage />
               </RequireRole>
             }
           />

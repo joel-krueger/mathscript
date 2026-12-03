@@ -108,7 +108,7 @@ Notes: generator keys are per skill (no parameters column); the validator will c
 
 Notes: generator backlog G1–G34 (other than the five M3 generators) and visuals d–l remain in the backlog. See `docs/writing-a-generator.md`.
 
-## Phase 6 — Mastery engine ✅ complete (2026-12-03, placement worksheet with Phase 7)
+## Phase 6 — Mastery engine ✅ complete (2026-12-03)
 
 | Task | Description | Status | Notes |
 |---|---|---|---|
@@ -119,15 +119,35 @@ Notes: generator backlog G1–G34 (other than the five M3 generators) and visual
 | T6.5 | `recordAttempt` | ✅ | `apps/api/src/mastery/`: check → insert attempt → lock and update state → struggle → flag, in one transaction. Unreadable answers aren't stored; a second answer to an item is a 409; concurrent answers are serialized per skill |
 | T6.6 | Frontier | ✅ | Pending/inactive prerequisites count as satisfied when their own prerequisites are; `needs_review` stays on the frontier but satisfies later skills; next grade up when all is mastered |
 | T6.7 | Due reviews | ✅ | Due by the end of today in the class's time zone, most overdue first |
-| T6.8 | Placement | 🟡 partial | Pure parts done (`pickPlacementSkills`, `inferPlacementMastery`, low/on-grade/high fixtures). Building the worksheet and writing states needs T7.3b |
+| T6.8 | Placement | ✅ | Pure parts (`pickPlacementSkills`, `inferPlacementMastery`) plus, with Phase 7: the placement worksheet (up to 20 items, 3 per skill when few, difficulty 2), mastery written on completion (score 0.85, review in 2 days; already-mastered skills untouched), and a teacher re-run. Placement answers never trigger lessons or flags |
 
 Notes:
 - Review rule changed (decided 2026-12-03): with the 0.3 score weight, one wrong review took almost any score below 0.70, so a single slip sent a mastered skill back. Now it takes two wrong reviews in a row; warm-ups never change a mastered skill's status. PLAN section 3 is updated.
 - Lessons are shown only for interactive answers; paper answers entered by a teacher count toward flags but don't record `lesson_viewed_at`.
-- No API routes yet: worksheets (Phase 7) will call `recordAttempt` and the frontier and due-review functions.
 
-## Next up: Phase 7 — Worksheet engine
-Ready to start: T7.1. T6.8's worksheet half joins T7.3b.
+## Phase 7 — Worksheet engine ✅ complete (2026-12-03)
+
+| Task | Description | Status | Notes |
+|---|---|---|---|
+| T7.1 | Skill-mode builder | ✅ | `packages/shared/src/worksheets/builders.ts`: even split across skills, shuffled, `deriveSeed(seed, i)` per item |
+| T7.2 | Adaptive builder | ✅ | 70/20/10 mix (frontier max 3 skills, due reviews marked `is_review`, warm-ups from skills mastered in the last 30 days); short buckets fall back to the frontier, then reviews, then warm-ups; extras spread evenly |
+| T7.3a | Create skill worksheets | ✅ | `POST /api/worksheets`: one worksheet per current student, own seed each, shared `batch_id`, unique 8-character `short_code`, problems snapshotted |
+| T7.3b | Adaptive + practice | ✅ | `source: 'adaptive'` for teachers; `POST /api/me/practice`: placement first, then resume, then a new adaptive worksheet (409 `NOTHING_TO_PRACTICE`) |
+| T7.4 | Student view | ✅ | `GET /api/me/worksheets/:id`: no answers or explanations (test checks for any `answer` key); multiple-choice options included |
+| T7.5 | Submit answer | ✅ | Calls `recordAttempt`; 409 for paper, completed, or already answered; returns how many items remain |
+| T7.6 | Complete + summary | ✅ | Every item must be answered; score, per-skill results, newly mastered skills; idempotent |
+| T7.7 | Assignment lists | ✅ | `GET /api/me/worksheets` (teacher-assigned, open) and `GET /api/classes/:id/worksheets` (per batch, per student) |
+| T7.8 | Adaptive difficulty | ✅ | `difficulty: 'auto'` uses each skill's mastery score |
+| T7.9 | Create worksheet page | ✅ | `/teacher/classes/:classId/worksheets/new`: whole class or some students, on screen or paper, chosen skills (SkillBrowser) or adaptive, count, difficulty, due date |
+| T7.10 | Cancel | ✅ | One worksheet or a whole assignment; completed worksheets are kept |
+| T7.11 | Worksheet review | ✅ | `/teacher/worksheets/:id`: each problem, the student's answer, the right answer, time |
+
+Notes:
+- Student home lists assigned worksheets; answering them on screen is Phase 8.
+- Due dates are the end of the chosen day in the teacher's browser time zone.
+- Small skills (e.g. add within 5) can repeat a problem within one worksheet; `generateSet` only rerolls exact repeats within a set, and per-student items are generated one by one.
+
+## Next up: Phase 8 — Interactive student UI
 
 ## Plan revision (2026-12-02)
 `PLAN.md` reviewed and updated: section 7 now records the product decisions (schools-only, K–8, one attempt, placement in M4, history follows the student, hosting deferred). Fixed the M3/M4 dependency mix-up (T7.3 split into T7.3a/T7.3b) and added T1.10–T1.11, T2.11, T3.10–T3.11, T5.3b, T7.10–T7.11, T12.8–T12.10. **T1.11 (privacy decisions) must be settled before Phase 2.**

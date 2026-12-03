@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import {
   addStudentSchema,
   gradeLabel,
@@ -44,6 +44,7 @@ import {
 import { isApiError } from '../../lib/api';
 import { errorsFromApi, fieldErrorsFromIssues, type FieldErrors } from '../../lib/forms';
 import { GRADE_OPTIONS, timeZoneOptions } from '../../classes/options';
+import { ClassAssignments } from '../../worksheets/ClassAssignments';
 
 const confirmAction = (message: string) => window.confirm(message);
 const fullName = (s: { firstName: string; lastInitial: string }) =>
@@ -54,7 +55,11 @@ export function ClassPage() {
   const { classId = '' } = useParams();
   const cls = useClass(classId);
   const roster = useRoster(classId);
-  const [notice, setNotice] = useState<string>();
+  const location = useLocation();
+  // A notice passed by the page we came from (e.g. "Assigned to 24 students.").
+  const [notice, setNotice] = useState<string | undefined>(
+    (location.state as { notice?: string } | null)?.notice,
+  );
 
   if (cls.isPending) return <Loading />;
   if (cls.error) {
@@ -105,6 +110,8 @@ export function ClassPage() {
           </ul>
         ) : null}
       </Card>
+
+      <ClassAssignments classId={c.id} locked={locked} />
 
       {locked ? null : <ReceiveTransfer classId={c.id} onNotice={setNotice} />}
     </div>
