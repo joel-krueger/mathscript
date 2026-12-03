@@ -106,7 +106,7 @@ All numbers live in one config file (`packages/shared/src/mastery-config.ts`) so
 - **Mastered** when `score ≥ 0.85` **and** `attempts ≥ 8`.
 - **Spaced review.** When a skill becomes mastered, set `next_review_at = now + 2 days`.
   - A correct review doubles the interval, up to a cap of 60 days.
-  - A wrong review lowers the score. If the score drops below 0.70, the status becomes `needs_review`, the skill re-enters the practice pool, and the interval resets.
+  - A wrong review lowers the score and restarts the interval at 2 days; the skill stays mastered. A second wrong review in a row sets the status to `needs_review`, the skill re-enters the practice pool, and the interval resets. (Changed 2026-12-03: with the 0.3 score weight, one wrong review took almost any score below 0.70, so a single slip sent the skill back.)
 - **Struggle detection:**
   - 3 wrong in a row on a skill → show that skill's lesson and record `lesson_viewed_at`.
   - After the lesson has been shown, 3 more wrong out of the next 5 attempts, **or** accuracy under 50% across the last 10 attempts spread over at least 2 days → **open a flag** for the teacher. Only one open flag per student and skill.
@@ -689,6 +689,8 @@ Done when: each is an SVG component with props matching its T5.4 spec, readable 
 ---
 
 ### Phase 6: Mastery engine
+
+> Status (2026-12-03): T6.1–T6.7 done. T6.8's pure parts (sampling skills, inferring mastery) are done; the placement worksheet and state writes land with T7.3b. Frontier: a pending prerequisite is satisfied when its own prerequisites are, and `needs_review` satisfies later skills.
 
 These are pure functions in `packages/shared/src/mastery/`, with no DB access, except T6.5.
 

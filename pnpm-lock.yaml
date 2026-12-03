@@ -50,6 +50,9 @@ importers:
       '@mathscript/curriculum':
         specifier: workspace:*
         version: link:../../packages/curriculum
+      '@mathscript/generators':
+        specifier: workspace:*
+        version: link:../../packages/generators
       '@mathscript/shared':
         specifier: workspace:*
         version: link:../../packages/shared

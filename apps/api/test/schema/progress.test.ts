@@ -34,6 +34,11 @@ describe('student skill state (T1.6)', () => {
   it.each([
     ['score above 1', { masteryScore: 1.01 }, 'student_skill_state_score_range'],
     ['negative score', { masteryScore: -0.1 }, 'student_skill_state_score_range'],
+    [
+      'negative review misses',
+      { reviewMisses: -1 },
+      'student_skill_state_review_misses_nonnegative',
+    ],
     ['more correct than attempts', { attempts: 2, correct: 3 }, 'student_skill_state_counts_valid'],
     [
       'streak longer than attempts',
