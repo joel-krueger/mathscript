@@ -1,0 +1,99 @@
+# T12.5: the whole production stack on one machine.
+#
+#   cp .env.prod.example .env.prod   # then fill in the secrets
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Services: db (Postgres), migrate (migrations + catalog sync, then exits), api (API + web app),
+# jobs (scheduled cleanup), backup (nightly pg_dump). Put a TLS-terminating proxy or load balancer in
+# front of the api port; see docs/operations.md.
+
+name: mathscript
+
+x-db-env: &db-env
+  DATABASE_URL: postgresql://mathscript:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/mathscript
+
+x-app-env: &app-env
+  <<: *db-env
+  NODE_ENV: production
+  SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET (openssl rand -hex 32)}
+  APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN (the public https URL)}
+  TRUST_PROXY: ${TRUST_PROXY:-false}
+  EMAIL_TRANSPORT: smtp
+  SMTP_URL: ${SMTP_URL:?set SMTP_URL}
+  EMAIL_FROM: ${EMAIL_FROM:-MathScript <no-reply@localhost>}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mathscript
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: mathscript
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mathscript -d mathscript"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: migrate }
+    image: mathscript-migrate:${TAG:-latest}
+    environment: *db-env
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: ., target: api }
+    image: mathscript-api:${TAG:-latest}
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      # API processes (one CPU core each). Two kept 100 classes × 30 students under 150 ms (T12.4).
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    ports:
+      - "${API_PORT:-3000}:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  jobs:
+    image: mathscript-api:${TAG:-latest}
+    restart: unless-stopped
+    command: ["node", "--enable-source-maps", "dist/cli/jobs.js", "--every", "60"]
+    environment: *app-env
+    healthcheck: { disable: true }
+    depends_on:
+      api: { condition: service_started }
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["/scripts/schedule.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: mathscript
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PGDATABASE: mathscript
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_ON_START: ${BACKUP_ON_START:-false}
+    volumes:
+      - ./docker/backup:/scripts:ro
+      - ${BACKUP_DIR:-backups}:/backups
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Local testing only (`--profile local-mail`): catches outgoing email; read it at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    profiles: [local-mail]
+    ports:
+      - "8025:8025"
+
+volumes:
+  pgdata:
+  backups:

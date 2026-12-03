@@ -65,7 +65,12 @@ export function LoginPage() {
           {login.isPending ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <p className="mt-6 text-sm text-slate-600">
+      <p className="mt-4 text-sm">
+        <Link to="/forgot-password" className="font-semibold text-indigo-600 hover:underline">
+          Forgot your password?
+        </Link>
+      </p>
+      <p className="mt-4 text-sm text-slate-600">
         New here?{' '}
         <Link to="/register" className="font-semibold text-indigo-600 hover:underline">
           Create an account

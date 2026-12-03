@@ -989,6 +989,8 @@ These are pure functions in `packages/shared/src/mastery/`, with no DB access, e
 
 ### Phase 12: Hardening and deploy
 
+> Status (2026-12-03): T12.1–T12.5, T12.9 and T12.10 done; T12.6 backups and a restore drill done, staging waits for the hosting decision, as does T12.8. T12.4 passes with two API processes (`WEB_CONCURRENCY=2`) at 5–15 seconds per answer; see `load/README.md`. E2E setup applies migrations rather than resetting the database.
+
 **T12.1 End-to-end tests (Playwright)**
 - Depends on: T11.7, T11.8
 - Do: cover the full flow, run in CI:

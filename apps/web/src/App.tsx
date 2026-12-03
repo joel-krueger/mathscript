@@ -3,7 +3,10 @@ import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router';
 import { useAuth, useLogout } from './auth/auth';
 import { RequireRole } from './auth/RequireRole';
 import { HomePage } from './routes/HomePage';
-import { AdminHome, StudentHome } from './routes/HomePages';
+import { StudentHome } from './routes/HomePages';
+import { AdminHome } from './account/AdminHome';
+import { AccountDeletedPage, AccountPage, DeleteChildPage } from './account/AccountPages';
+import { ForgotPasswordPage, ResetPasswordPage } from './account/PasswordResetPages';
 import { AddChildPage } from './routes/parent/AddChildPage';
 import { ParentHome } from './routes/parent/ParentHome';
 import { ClassPage } from './routes/teacher/ClassPage';
@@ -58,7 +61,17 @@ function AccountMenu() {
       <Link to="/skills" className="font-semibold text-indigo-600 hover:underline">
         Skills
       </Link>
-      <span className="hidden text-slate-600 sm:inline">{auth.user.displayName}</span>
+      {auth.user.role === 'admin' ? (
+        <span className="hidden text-slate-600 sm:inline">{auth.user.displayName}</span>
+      ) : (
+        <Link
+          to="/account"
+          className="hidden font-semibold text-indigo-600 hover:underline sm:inline"
+          aria-label={`Account: ${auth.user.displayName}`}
+        >
+          {auth.user.displayName}
+        </Link>
+      )}
       <button
         type="button"
         onClick={() =>
@@ -111,6 +124,25 @@ export function AppRoutes() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/student/login" element={<StudentLoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/account-deleted" element={<AccountDeletedPage />} />
+          <Route
+            path="/account"
+            element={
+              <RequireRole role={['teacher', 'parent']}>
+                <AccountPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/parent/children/:studentId/delete"
+            element={
+              <RequireRole role="parent">
+                <DeleteChildPage />
+              </RequireRole>
+            }
+          />
           <Route
             path="/student"
             element={

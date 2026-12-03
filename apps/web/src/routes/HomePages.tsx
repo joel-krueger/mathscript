@@ -2,25 +2,6 @@ import { useNavigate } from 'react-router';
 import { useAuth, useLogout } from '../auth/auth';
 import { MyWorksheets } from '../worksheets/MyWorksheets';
 
-// Placeholder home pages. Real content arrives in later phases (P8 student UI, P12 admin).
-
-function Placeholder({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
-      <h2 className="text-2xl font-bold text-slate-800">{title}</h2>
-      <div className="mt-3 text-slate-600">{children}</div>
-    </section>
-  );
-}
-
-export function AdminHome() {
-  return (
-    <Placeholder title="Admin">
-      <p>Support tools will appear here.</p>
-    </Placeholder>
-  );
-}
-
 /** Student home. "I'm done" signs out (shared classroom devices); the class code stays remembered. */
 export function StudentHome() {
   const { auth } = useAuth();

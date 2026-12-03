@@ -1,7 +1,7 @@
 import { CatalogError, loadCatalog } from '@mathscript/curriculum';
 import { syncCatalog, totalChanges } from '../catalog/sync.js';
 import { createPrismaClient } from '../db.js';
-import { loadEnv } from '../env.js';
+import { loadDatabaseUrl } from '../env.js';
 
 // `pnpm catalog:sync`: copies packages/curriculum/catalog into DATABASE_URL. Safe to run any time.
 
@@ -13,8 +13,8 @@ try {
   process.exit(1);
 }
 
-const env = loadEnv();
-const db = createPrismaClient(env.DATABASE_URL);
+const databaseUrl = loadDatabaseUrl();
+const db = createPrismaClient(databaseUrl);
 try {
   const r = await syncCatalog(db, catalog);
   console.log(

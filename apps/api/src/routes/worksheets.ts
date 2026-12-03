@@ -23,7 +23,7 @@ import {
   userAuth,
 } from '../auth/permissions.js';
 import { AppError, forbidden, notFound } from '../errors.js';
-import { recordAttempt } from '../mastery/record-attempt.js';
+import { recordAttemptIn, studentTimeZone } from '../mastery/record-attempt.js';
 import {
   applyPlacement,
   assignWorksheets,
@@ -114,7 +114,33 @@ export const worksheetRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: requireStudent },
     async (request) => {
       const { worksheetId, itemId } = request.params as { worksheetId: string; itemId: string };
-      const ws = await ownWorksheet(request, worksheetId);
+      const { student } = studentAuth(request);
+      // The hot path (T12.4): one query for just what checking and recording an answer needs.
+      const ws = UUID.test(worksheetId)
+        ? await db.worksheet.findUnique({
+            where: { id: worksheetId },
+            select: {
+              id: true,
+              studentId: true,
+              mode: true,
+              status: true,
+              source: true,
+              createdByRole: true,
+              class: { select: { timezone: true } },
+              items: {
+                select: {
+                  id: true,
+                  skillId: true,
+                  isReview: true,
+                  problemJson: true,
+                  attempt: { select: { id: true } },
+                },
+              },
+            },
+          })
+        : null;
+      if (!ws || ws.studentId !== student.id || ws.status === 'cancelled')
+        throw notFound('Worksheet not found');
       if (ws.mode !== 'interactive')
         throw new AppError(409, 'PAPER_WORKSHEET', 'This worksheet is done on paper');
       if (ws.status === 'completed')
@@ -125,17 +151,24 @@ export const worksheetRoutes: FastifyPluginAsync = async (app) => {
         throw new AppError(409, 'ALREADY_ANSWERED', 'This problem has already been answered');
 
       const input = submitAnswerSchema.parse(request.body);
-      const res = await recordAttempt(db, {
-        itemId,
-        response: { kind: 'typed', value: input.response },
-        timeMs: input.timeMs ?? null,
-        source: 'interactive',
-      });
+      const timeZone = ws.class?.timezone ?? (await studentTimeZone(db, student.id));
+      const res = await recordAttemptIn(
+        db,
+        { item, worksheet: ws, timeZone },
+        {
+          itemId,
+          response: { kind: 'typed', value: input.response },
+          timeMs: input.timeMs ?? null,
+          source: 'interactive',
+        },
+      );
       if (res.result === 'invalid') return res satisfies SubmitAnswerResponse;
-      await db.worksheet.updateMany({
-        where: { id: ws.id, status: 'assigned' },
-        data: { status: 'in_progress' },
-      });
+      if (ws.status === 'assigned') {
+        await db.worksheet.updateMany({
+          where: { id: ws.id, status: 'assigned' },
+          data: { status: 'in_progress' },
+        });
+      }
       const remaining = ws.items.filter((i) => !i.attempt && i.id !== itemId).length;
       return {
         result: 'recorded',

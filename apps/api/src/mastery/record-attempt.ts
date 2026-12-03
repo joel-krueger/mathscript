@@ -53,6 +53,18 @@ const storedProblemSchema = z.object({
 /** How many recent attempts struggle detection looks at (it needs the last 10 that count). */
 const RECENT_ATTEMPTS = 30;
 
+/** What recordAttempt needs to know about the item; the answer route loads it with the worksheet. */
+export interface AttemptContext {
+  item: { id: string; skillId: string; isReview: boolean; problemJson: unknown };
+  worksheet: {
+    studentId: string;
+    createdByRole: 'teacher' | 'parent' | 'student';
+    source: string;
+  };
+  /** The time zone days are counted in (the worksheet's class, else the student's current class). */
+  timeZone: string;
+}
+
 export async function recordAttempt(
   db: PrismaClient,
   input: RecordAttemptInput,
@@ -77,7 +89,21 @@ export async function recordAttempt(
   if (item.attempt)
     throw conflict('This problem has already been answered', { code: 'ALREADY_ANSWERED' });
   if (item.worksheet.status === 'cancelled') throw conflict('This worksheet was cancelled');
+  const timeZone =
+    item.worksheet.class?.timezone ?? (await studentTimeZone(db, item.worksheet.studentId));
+  return recordAttemptIn(db, { item, worksheet: item.worksheet, timeZone }, input, now);
+}
 
+/**
+ * recordAttempt for a caller that already loaded and checked the item (it exists, has no attempt,
+ * and its worksheet isn't cancelled). A racing second answer still fails on the unique attempt.
+ */
+export async function recordAttemptIn(
+  db: PrismaClient,
+  { item, worksheet, timeZone }: AttemptContext,
+  input: RecordAttemptInput,
+  now: Date = new Date(),
+): Promise<RecordAttemptResult> {
   const problem = storedProblemSchema.parse(item.problemJson);
   let isCorrect: boolean;
   let message: string | undefined;
@@ -91,25 +117,27 @@ export async function recordAttempt(
     isCorrect = input.response.isCorrect;
   }
 
-  const { studentId } = item.worksheet;
+  const { studentId } = worksheet;
   const skillId = item.skillId;
   // Paper work a parent assigned and graded at home updates mastery but never raises a flag.
-  const countsForFlags = !(input.source === 'paper' && item.worksheet.createdByRole === 'parent');
-  const timeZone = item.worksheet.class?.timezone ?? (await studentTimeZone(db, studentId));
+  const countsForFlags = !(input.source === 'paper' && worksheet.createdByRole === 'parent');
 
   try {
     return await db.$transaction(async (tx) => {
-      // Lock this student's state row for the skill, so concurrent answers on the same skill
-      // update it one at a time (and can't both open a flag).
-      // (Raw SQL: Prisma's upsert isn't atomic, so two first answers could both try to insert.)
-      await tx.$executeRaw`INSERT INTO student_skill_state (student_id, skill_id, updated_at)
+      // Create-or-lock this student's state row for the skill in one statement, so concurrent
+      // answers on the same skill update it one at a time (and can't both open a flag).
+      // (Raw SQL: Prisma's upsert isn't atomic, so two first answers could both try to insert.
+      // The no-op DO UPDATE takes the row lock and makes RETURNING give back an existing row.)
+      const [row] = await tx.$queryRaw<SkillState[]>`
+        INSERT INTO student_skill_state (student_id, skill_id, updated_at)
         VALUES (${studentId}::uuid, ${skillId}::uuid, now())
-        ON CONFLICT (student_id, skill_id) DO NOTHING`;
-      await tx.$executeRaw`SELECT 1 FROM student_skill_state
-        WHERE student_id = ${studentId}::uuid AND skill_id = ${skillId}::uuid FOR UPDATE`;
-      const row = await tx.studentSkillState.findUniqueOrThrow({
-        where: { studentId_skillId: { studentId, skillId } },
-      });
+        ON CONFLICT (student_id, skill_id) DO UPDATE SET updated_at = student_skill_state.updated_at
+        RETURNING status::text AS "status", mastery_score AS "masteryScore", attempts,
+          correct, wrong_streak AS "wrongStreak", last_practiced_at AS "lastPracticedAt",
+          mastered_at AS "masteredAt", next_review_at AS "nextReviewAt",
+          review_interval_days AS "reviewIntervalDays", review_misses AS "reviewMisses",
+          lesson_viewed_at AS "lessonViewedAt"`;
+      if (!row) throw new Error('student_skill_state upsert returned no row');
 
       await tx.attempt.create({
         data: {
@@ -136,17 +164,17 @@ export async function recordAttempt(
           select: { isCorrect: true, countsForFlags: true, createdAt: true },
         })
       ).reverse();
-      const lastFlag = await tx.flag.findFirst({
+      // A student has few flags on one skill: read them all once for both checks.
+      const flags = await tx.flag.findMany({
         where: { studentId, skillId },
         orderBy: { createdAt: 'desc' },
         select: { createdAt: true, status: true },
       });
-      const unresolved = await tx.flag.count({
-        where: { studentId, skillId, status: { not: 'resolved' } },
-      });
+      const lastFlag = flags[0];
+      const unresolved = flags.filter((f) => f.status !== 'resolved').length;
       // Placement is a test of what the student already knows: no lessons or flags there.
       const struggle =
-        item.worksheet.source === 'placement'
+        worksheet.source === 'placement'
           ? { showLesson: false, raiseFlag: false, reason: undefined }
           : detectStruggle(recent, {
               lessonViewedAt: state.lessonViewedAt,
@@ -189,7 +217,7 @@ export async function recordAttempt(
 }
 
 /** The time zone of the student's current class (for counting days), or UTC. */
-async function studentTimeZone(db: PrismaClient, studentId: string): Promise<string> {
+export async function studentTimeZone(db: PrismaClient, studentId: string): Promise<string> {
   const enrollment = await db.enrollment.findFirst({
     where: { studentId, endedAt: null },
     orderBy: { enrolledAt: 'desc' },
@@ -198,9 +226,7 @@ async function studentTimeZone(db: PrismaClient, studentId: string): Promise<str
   return enrollment?.class.timezone ?? 'UTC';
 }
 
-type StateRow = SkillState & { studentId: string; skillId: string };
-
-function toState(row: StateRow): SkillState {
+function toState(row: SkillState): SkillState {
   return {
     status: row.status,
     masteryScore: row.masteryScore,

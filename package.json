@@ -24,10 +24,13 @@
     "db:reset": "pnpm --filter @mathscript/api db:reset",
     "db:seed": "pnpm --filter @mathscript/api db:seed",
     "catalog:check": "pnpm --filter @mathscript/curriculum catalog:check",
-    "catalog:sync": "pnpm --filter @mathscript/api catalog:sync"
+    "catalog:sync": "pnpm --filter @mathscript/api catalog:sync",
+    "jobs:cleanup": "pnpm --filter @mathscript/api jobs:cleanup",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "1.63.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",

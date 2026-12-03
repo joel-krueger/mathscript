@@ -1,6 +1,7 @@
 export const packageName = '@mathscript/shared';
 
 export * from './auth.js';
+export * from './account.js';
 export * from './classes.js';
 export * from './skills.js';
 export * from './lessons.js';

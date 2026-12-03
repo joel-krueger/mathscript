@@ -9,7 +9,7 @@ This file records product decisions. It is not legal advice; have it reviewed be
 
 | Topic                 | Decision                                                                                                                                                                                                                                                             |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Retention             | **Keep everything indefinitely**: attempts, ended enrollments, archived classes, and inactive accounts. Nothing is deleted automatically except expired sessions, invites, and transfer codes.                                                                       |
+| Retention             | **Keep everything indefinitely**: attempts, ended enrollments, archived classes, and inactive accounts. Nothing is deleted automatically except expired sessions, invites, transfer codes, and password-reset/deletion codes.                                        |
 | Deletion requests     | **Deletion removes everything** about the student: profile, enrollments, skill state, worksheets, items, attempts, flags, and parent links. Before anything is deleted, the request is **verified with a second factor directly with the parent or student**.        |
 | Teacher sign-up terms | **Placeholder wording in place** (T2.3): `TEACHER_TERMS` in `packages/shared/src/auth.ts`, where a teacher confirms they have school authorization. The accepted version and time are stored on the user (`terms_version`, `terms_accepted_at`). Needs legal review. |
 | Age policy            | **One policy covers everyone.** Students 13 and older (some grade 6–8 students) get the same protections as children under 13.                                                                                                                                       |
@@ -30,8 +30,9 @@ This file records product decisions. It is not legal advice; have it reviewed be
   verified?
 - **Requests from the school.** Under the school-consent model the school, not the parent, controls the data. Can a
   teacher or school request deletion (for example for a whole class at the end of a contract), and how is it verified?
-- **Backups.** Deleted data stays in backups until they rotate. Decide how long backups are kept (T12.6) and say so in
-  the privacy notice.
+- **Backups.** Deleted data stays in backups until they rotate: nightly backups are kept 14 days by default
+  (`BACKUP_KEEP_DAYS`, `docs/operations.md`). Say so in the privacy notice, and keep copies off the machine on the same
+  schedule.
 
 ## Risks to review before launch
 

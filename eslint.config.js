@@ -40,6 +40,13 @@ export default tseslint.config(
       globals: { ...globals.browser },
     },
   },
+  {
+    // k6 scripts run in k6's own runtime, with these globals.
+    files: ['load/**/*.js'],
+    languageOptions: {
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', open: 'readonly' },
+    },
+  },
   // Must be last: turns off rules that conflict with Prettier.
   prettier,
 );

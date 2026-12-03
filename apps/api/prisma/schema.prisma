@@ -12,7 +12,7 @@ generator client {
   output              = "../src/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "js"
-  previewFeatures     = ["partialIndexes"]
+  previewFeatures     = ["partialIndexes", "relationJoins"]
 }
 
 datasource db {
@@ -64,6 +64,8 @@ model User {
   attemptsRecorded      Attempt[]
   flagsResolved         Flag[]
   sessions              Session[]
+  verificationCodes     VerificationCode[] @relation("VerificationCodeUser")
+  verificationsStarted  VerificationCode[] @relation("VerificationCodeRequester")
 
   @@map("users")
 }
@@ -152,6 +154,7 @@ model Student {
   attempts      Attempt[]
   flags         Flag[]
   sessions      Session[]
+  verifications VerificationCode[]
 
   @@map("students")
 }
@@ -541,4 +544,67 @@ model Flag {
   @@unique([studentId, skillId], map: "flags_one_unresolved_per_student_skill_key", where: raw("status <> 'resolved'"))
   @@index([studentId, status])
   @@map("flags")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 12: password reset (T12.3) and data deletion (T12.10)
+// ---------------------------------------------------------------------------------------------
+
+enum VerificationPurpose {
+  password_reset
+  delete_student
+  delete_account
+
+  @@map("verification_purpose")
+}
+
+/// A one-time secret emailed to `user`: a reset link token, or a 6-digit deletion code. Only a hash is
+/// stored. Single use, short-lived, and burned after too many wrong guesses.
+model VerificationCode {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  userId            String              @map("user_id") @db.Uuid
+  purpose           VerificationPurpose
+  /// The student to delete (purpose delete_student).
+  studentId         String?             @map("student_id") @db.Uuid
+  /// Who started it: the user themselves, or an admin acting on a support request.
+  requestedByUserId String?             @map("requested_by_user_id") @db.Uuid
+  secretHash        String              @map("secret_hash")
+  attempts          Int                 @default(0) @db.SmallInt
+  expiresAt         DateTime            @map("expires_at") @db.Timestamptz(3)
+  usedAt            DateTime?           @map("used_at") @db.Timestamptz(3)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user        User     @relation("VerificationCodeUser", fields: [userId], references: [id], onDelete: Cascade)
+  student     Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  requestedBy User?    @relation("VerificationCodeRequester", fields: [requestedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([secretHash])
+  @@index([studentId])
+  @@index([requestedByUserId])
+  @@index([expiresAt])
+  @@map("verification_codes")
+}
+
+enum DeletionSubject {
+  student
+  account
+
+  @@map("deletion_subject")
+}
+
+/// One row per completed deletion, kept without names: a SHA-256 of the deleted id, who asked, and when.
+/// User ids are plain columns (no foreign keys) so the log outlives the accounts.
+model DeletionLog {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  subject           DeletionSubject
+  subjectIdHash     String          @map("subject_id_hash")
+  /// The parent or user who confirmed it (null when an account deleted itself).
+  requestedByUserId String?         @map("requested_by_user_id") @db.Uuid
+  requesterRole     String          @map("requester_role")
+  /// Set when an admin ran it for a support request.
+  adminUserId       String?         @map("admin_user_id") @db.Uuid
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("deletion_log")
 }
