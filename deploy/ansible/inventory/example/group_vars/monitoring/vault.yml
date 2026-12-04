@@ -1,0 +1,4 @@
+# Encrypt before committing anywhere: ansible-vault encrypt inventory/production-site/group_vars/monitoring/vault.yml
+vault_grafana_admin_password: change-me
+vault_glitchtip_secret_key: change-me-a-long-random-string
+vault_glitchtip_db_password: change-me

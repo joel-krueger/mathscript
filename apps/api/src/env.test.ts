@@ -14,6 +14,13 @@ describe('loadEnv: session and origin settings', () => {
     expect(env.APP_ORIGINS).toEqual(['http://localhost:5173']);
   });
 
+  it('error tracking is off when SENTRY_DSN is unset or empty', () => {
+    expect(loadEnv({ ...base, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
+    expect(loadEnv({ ...base, SENTRY_DSN: 'https://k@gt.example/1' }).SENTRY_DSN).toBe(
+      'https://k@gt.example/1',
+    );
+  });
+
   it('runs one API process unless WEB_CONCURRENCY says more', () => {
     expect(loadEnv({ ...base, NODE_ENV: 'development' }).WEB_CONCURRENCY).toBe(1);
     expect(

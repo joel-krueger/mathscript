@@ -1,0 +1,5 @@
+# Written by Ansible from the inventory: /health on each app VM over the LAN.
+{% for host in groups['app'] %}
+- targets: ["http://{{ hostvars[host].ansible_host }}:{{ hostvars[host].api_port }}/health"]
+  labels: { env: {{ hostvars[host].ms_env }}, host: {{ host }} }
+{% endfor %}

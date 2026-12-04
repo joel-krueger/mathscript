@@ -1,0 +1,6 @@
+ms_env: staging
+app_origin: https://staging.mathscript.example
+# Staging follows main: every commit that passes CI is deployed within a few minutes.
+deploy_tag: main
+auto_update: true
+web_concurrency: 1

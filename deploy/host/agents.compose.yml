@@ -1,0 +1,62 @@
+# Monitoring agents on each app VM (staging, production), next to docker-compose.prod.yml:
+#   node-exporter      host metrics, plus backup/restore-drill facts from the textfile directory
+#   postgres-exporter  database metrics (on the app stack's network)
+#   alloy              ships every container's logs to Loki on the monitoring VM
+# Prometheus on the monitoring VM scrapes the exporters at METRICS_BIND. Started by Ansible:
+#   docker compose -f agents.compose.yml --env-file .env.agents up -d
+
+name: mathscript-agents
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    logging: *logging
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=${METRICS_BIND:?set METRICS_BIND}:9100
+      - --collector.textfile.directory=/textfile
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)
+    volumes:
+      - /:/host:ro,rslave
+      - ${TEXTFILE_DIR:-/var/lib/node_exporter/textfile}:/textfile:ro
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.17.1
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      DATA_SOURCE_URI: db:5432/mathscript?sslmode=disable
+      DATA_SOURCE_USER: mathscript
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports:
+      - "${METRICS_BIND}:9187:9187"
+    networks: [app]
+
+  alloy:
+    image: grafana/alloy:v1.10.2
+    restart: unless-stopped
+    logging: *logging
+    command: [run, --storage.path=/var/lib/alloy/data, /etc/alloy/config.alloy]
+    environment:
+      LOKI_URL: ${LOKI_URL:?set LOKI_URL}
+      MS_ENV: ${MS_ENV:?set MS_ENV}
+      MS_HOST: ${MS_HOST:?set MS_HOST}
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+
+networks:
+  app:
+    name: mathscript_default
+    external: true
+
+volumes:
+  alloy-data:

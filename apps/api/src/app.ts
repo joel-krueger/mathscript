@@ -16,10 +16,12 @@ import { sessionPlugin } from './plugins/session.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { genReqId, requestIdPlugin } from './plugins/request-id.js';
 import { webPlugin } from './plugins/web.js';
+import { noopReporter, type ErrorReporter } from './monitoring/error-reporter.js';
 import { accountRoutes } from './routes/account.js';
 import { authRoutes } from './routes/auth.js';
 import { classRoutes } from './routes/classes.js';
 import { healthRoutes } from './routes/health.js';
+import { monitoringRoutes } from './routes/monitoring.js';
 import { parentRoutes } from './routes/parents.js';
 import { skillRoutes } from './routes/skills.js';
 import { flagRoutes } from './routes/flags.js';
@@ -49,6 +51,10 @@ export interface BuildAppOptions {
   trustProxy?: boolean | string;
   /** Outgoing email (password reset, deletion codes). Default: log to the console (development). */
   email?: EmailSender;
+  /** Where 5xx errors and browser errors are sent (T12.8). Default: nowhere. */
+  errorReporter?: ErrorReporter;
+  /** Reported by /health and tagged on errors (the image's APP_VERSION). */
+  version?: string;
   /** Serve the built web app from this directory (production, T12.5). */
   webDistDir?: string;
   /** Called for every route as it is registered (the route × role permission test lists them). */
@@ -63,6 +69,10 @@ declare module 'fastify' {
     email: EmailSender;
     /** The web app's origin, for links in emails (the first allowed origin). */
     appOrigin: string;
+    /** Error tracking (T12.8). */
+    errorReporter: ErrorReporter;
+    /** The running build, e.g. "v1.2.0" or a commit sha; "dev" locally. */
+    appVersion: string;
   }
 }
 
@@ -121,6 +131,10 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     app.addHook('onRoute', (route) => onRoute({ method: route.method, url: route.url }));
   }
 
+  app.decorate('errorReporter', opts.errorReporter ?? noopReporter);
+  app.decorate('appVersion', opts.version ?? 'dev');
+  app.addHook('onClose', async () => app.errorReporter.flush());
+
   await app.register(helmet, {
     contentSecurityPolicy: CONTENT_SECURITY_POLICY,
     // HSTS only matters over HTTPS; browsers ignore it on http://localhost.
@@ -167,6 +181,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
       await api.register(paperRoutes);
       await api.register(flagRoutes);
       await api.register(reportRoutes);
+      await api.register(monitoringRoutes, { rateLimits });
       for (const plugin of opts.apiPlugins ?? []) await api.register(plugin);
     },
     { prefix: '/api' },

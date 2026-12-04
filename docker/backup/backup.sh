@@ -2,6 +2,8 @@
 # One Postgres backup (custom format, compressed) into $BACKUP_DIR, then deletes backups older than
 # $BACKUP_KEEP_DAYS. Connection settings come from the standard PG* variables.
 set -eu
+# Dumps hold every account and student: owner-only, however this script is started.
+umask 077
 BACKUP_DIR=${BACKUP_DIR:-/backups}
 BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-14}
 stamp=$(date -u +%Y%m%dT%H%M%SZ)

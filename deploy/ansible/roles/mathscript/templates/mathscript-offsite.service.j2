@@ -1,0 +1,7 @@
+[Unit]
+Description=MathScript: copy backups off this VM
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart={{ mathscript_root }}/bin/offsite-sync.sh {{ mathscript_backup_dir }} {{ offsite_target | default('none', true) }} {{ mathscript_textfile_dir }}

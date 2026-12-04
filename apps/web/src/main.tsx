@@ -3,9 +3,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { installErrorReporting } from './lib/errorReporting';
 import { createQueryClient } from './lib/queryClient';
 import './index.css';
 
+installErrorReporting();
 const queryClient = createQueryClient();
 
 const root = document.getElementById('root');

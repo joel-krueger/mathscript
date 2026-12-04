@@ -11,3 +11,7 @@ generated
 .env.prod
 backups
 load/.data
+
+# Ansible: your real inventory and vault (copied from deploy/ansible/inventory/example)
+deploy/ansible/inventory/*
+!deploy/ansible/inventory/example/

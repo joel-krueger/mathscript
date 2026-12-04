@@ -1,0 +1,5 @@
+# Written by Ansible from the inventory.
+{% for host in groups['app'] %}
+- targets: ["{{ hostvars[host].ansible_host }}:9187"]
+  labels: { env: {{ hostvars[host].ms_env }}, host: {{ host }} }
+{% endfor %}

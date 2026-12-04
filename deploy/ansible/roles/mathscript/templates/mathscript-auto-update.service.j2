@@ -1,0 +1,8 @@
+[Unit]
+Description=MathScript: deploy :{{ deploy_tag }} when CI publishes a new image
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart={{ mathscript_root }}/bin/auto-update.sh {{ deploy_tag }}

@@ -1,0 +1,9 @@
+[Unit]
+Description=MathScript: weekly restore drill
+
+[Timer]
+OnCalendar={{ restore_drill_schedule }} UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

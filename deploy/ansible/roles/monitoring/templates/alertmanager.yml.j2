@@ -1,0 +1,50 @@
+# Written by Ansible (roles/monitoring). Critical alerts go to email (and chat, if configured);
+# warnings to email. Production and staging alerts are grouped separately.
+global:
+  smtp_smarthost: {{ vault_alert_smtp_host | to_json }}
+  smtp_from: {{ alert_email_from | to_json }}
+  smtp_auth_username: {{ vault_alert_smtp_username | to_json }}
+  smtp_auth_password: {{ vault_alert_smtp_password | to_json }}
+  smtp_require_tls: true
+
+route:
+  receiver: email
+  group_by: [alertname, env]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: urgent
+      repeat_interval: 1h
+
+inhibit_rules:
+  # When the app is down, don't also send everything that follows from it.
+  - source_matchers: [alertname="AppDown"]
+    target_matchers: [alertname=~"ApiErrorRate|ApiSlow|PublicUrlDown"]
+    equal: [env]
+
+receivers:
+  - name: email
+    email_configs:
+{% for to in alert_email_to %}
+      - to: {{ to | to_json }}
+        send_resolved: true
+{% endfor %}
+  - name: urgent
+    email_configs:
+{% for to in alert_email_to %}
+      - to: {{ to | to_json }}
+        send_resolved: true
+{% endfor %}
+{% if alert_webhook_url %}
+{% if alert_webhook_kind == 'discord' %}
+    discord_configs:
+      - webhook_url: {{ alert_webhook_url | to_json }}
+        send_resolved: true
+{% else %}
+    slack_configs:
+      - api_url: {{ alert_webhook_url | to_json }}
+        send_resolved: true
+{% endif %}
+{% endif %}

@@ -1,0 +1,14 @@
+# Example: MathScript behind an existing Caddy (certificates are automatic).
+mathscript.example {
+	reverse_proxy 10.0.20.12:3000
+}
+
+staging.mathscript.example {
+	reverse_proxy 10.0.20.11:3000
+}
+
+# Optional: the monitoring UIs, if you want them through the proxy (keep them off the internet,
+# or put your SSO in front).
+# grafana.lan.example {
+# 	reverse_proxy 10.0.20.10:3000
+# }

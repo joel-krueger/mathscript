@@ -1,8 +1,9 @@
 # Running MathScript in production
 
-How to build, run, back up and restore MathScript with Docker. The setup is host-agnostic: it needs a machine (or
-service) that runs Docker containers, a Postgres database, outgoing SMTP, and a TLS-terminating proxy in front. Choosing
-the host is still open (PLAN.md section 7, decision 5); staging (T12.6) and monitoring (T12.8) are built on it.
+How to build, run, back up and restore MathScript with Docker. This file covers one machine running
+`docker-compose.prod.yml`. Staging and production run that way on self-hosted Proxmox VMs, set up by Ansible, with
+images from GHCR and a monitoring VM: see docs/deploy.md. The steps below that build locally still work for a single
+machine or a local trial.
 
 ## The pieces
 
@@ -59,7 +60,9 @@ version is still serving.
   `BACKUP_KEEP_DAYS` (default 14). A restart or missed hour still gets that day's backup.
 - Take one now: `docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm --entrypoint /scripts/backup.sh backup`
 - **Copy backups off the machine.** The volume lives on the same disk as the database. Set `BACKUP_DIR` to a host path
-  and sync it to object storage (how depends on the host).
+  and copy it elsewhere. On the VMs, Ansible sets `BACKUP_DIR=/srv/mathscript/backups` and an rsync timer copies it
+  offsite (docs/deploy.md).
+- Dumps are written owner-only (`umask 077`): they hold every account.
 - Deleted students stay in backups until those backups age out (docs/privacy.md, "Still open"): with the defaults,
   14 days.
 
@@ -78,11 +81,13 @@ version is still serving.
 
 ### Restore drill log
 
-| Date       | Where                                                 | What was done                                                                                                                                                                          | Result                                          |
-| ---------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| 2026-12-03 | Local `docker-compose.prod.yml` stack (dev container) | Signed up a teacher, took a backup, deleted every user and worksheet, stopped `api` and `jobs`, restored the dump, started them again. Compared users, skills and sessions; signed in. | Restored in 1 s; counts matched; sign-in worked |
+| Date       | Where                                                     | What was done                                                                                                                                                                          | Result                                          |
+| ---------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 2026-12-03 | Self-hosted rehearsal (dev container), `restore-drill.sh` | Restored the newest dump into a scratch database; compared skills, worksheets, attempts and migrations with the live database.                                                         | Passed in 1 s                                   |
+| 2026-12-03 | Local `docker-compose.prod.yml` stack (dev container)     | Signed up a teacher, took a backup, deleted every user and worksheet, stopped `api` and `jobs`, restored the dump, started them again. Compared users, skills and sessions; signed in. | Restored in 1 s; counts matched; sign-in worked |
 
-Repeat the drill on staging once it exists, and after any change to the backup setup.
+On the VMs a timer runs the drill weekly (`deploy/host/bin/restore-drill.sh`, docs/deploy.md) and alerts if it
+stops passing. Repeat a full manual drill on staging after any change to the backup setup.
 
 ## Scheduled jobs
 
@@ -93,5 +98,13 @@ instead of the long-running service. Every job is idempotent.
 ## Logs
 
 The API logs JSON lines (pino) to stdout: one per request with a request id, method, URL (ids only, no names) and
-status. Bodies are not logged. `LOG_LEVEL` sets the level (default `info`). Keep logs per docs/privacy.md; log shipping
-and alerting are T12.8.
+status. Bodies are not logged. `LOG_LEVEL` sets the level (default `info`). Keep logs per docs/privacy.md. On the VMs,
+Docker rotates them (5 files of 10 MB), Grafana Alloy ships them to Loki on the monitoring VM (kept 30 days), and
+alerts on the 5xx rate and latency are computed from them (docs/deploy.md). `/health` reports the running version
+(`APP_VERSION`, set by the image build).
+
+## Error tracking
+
+With `SENTRY_DSN` set (a GlitchTip project's DSN), the API reports 5xx errors and the browser errors it receives at
+`POST /api/client-errors`. Nothing is sent without it. `SENTRY_ENVIRONMENT` labels the events (default: `NODE_ENV`).
+See docs/deploy.md for what is sent and for the deliberate-error check.

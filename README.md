@@ -319,7 +319,8 @@ students, hardest skills, open flag count).
 
 `Dockerfile` and `docker-compose.prod.yml` run the whole stack (Postgres, migrations, API serving the web app, cleanup
 jobs, nightly backups). `docs/operations.md` covers deploy, backups, restore and jobs; `docs/security.md` is the
-security checklist. Choosing a host (staging, T12.6) and monitoring (T12.8) are still open.
+security checklist. Staging and production are self-hosted (Proxmox VMs, Ansible, images from GHCR, a monitoring VM
+with Prometheus, Loki, Grafana and GlitchTip): `docs/deploy.md`.
 
 - `pnpm --filter @mathscript/api build` bundles the API (esbuild) into `apps/api/dist`; `start:prod` runs it.
 - `pnpm jobs:cleanup` deletes expired sessions, invites, transfer codes and spent verification codes once.

@@ -1,0 +1,21 @@
+# ---- Network -----------------------------------------------------------------------------------
+# Where you manage the VMs from (SSH is allowed only from here).
+admin_networks: [10.0.10.0/24]
+# Your existing reverse proxy's address(es): only it may reach the app and the monitoring UIs.
+reverse_proxy_addresses: [10.0.20.2]
+# The monitoring VM's LAN address (scrapes the app VMs; they push logs to it).
+monitoring_address: "{{ hostvars[groups['monitoring'][0]].ansible_host }}"
+
+# ---- Images ------------------------------------------------------------------------------------
+# Built by .github/workflows/images.yml. The servers log in with a read-only token (vault).
+image_prefix: ghcr.io/joel-krueger/mathscript
+ghcr_username: joel-krueger
+
+# ---- Email -------------------------------------------------------------------------------------
+email_from: "MathScript <no-reply@mathscript.example>"
+alert_email_from: "MathScript alerts <alerts@mathscript.example>"
+alert_email_to: [ops@mathscript.example]
+
+timezone: Etc/UTC
+# Disable SSH password logins (make sure your key works first).
+ssh_disable_password_auth: true

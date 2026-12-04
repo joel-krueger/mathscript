@@ -1,0 +1,31 @@
+# Alerts computed from the API's request logs (pino: one "request completed" line per request with
+# res.statusCode and responseTime in ms). "fake" is Loki's tenant when auth is off.
+groups:
+  - name: api-requests
+    interval: 1m
+    rules:
+      - alert: ApiErrorRate
+        expr: |
+          (
+            sum by (env) (count_over_time({service="api"} |= "request completed" | json | res_statusCode >= 500 [10m]))
+            /
+            sum by (env) (count_over_time({service="api"} |= "request completed" | json [10m]))
+          ) > 0.01
+          and
+          sum by (env) (count_over_time({service="api"} |= "request completed" | json | res_statusCode >= 500 [10m])) >= 1
+        for: 0m
+        labels: { severity: critical }
+        annotations:
+          summary: "MathScript {{ $labels.env }}: over 1% of requests failed with 5xx in the last 10 minutes"
+          description: "See GlitchTip for the errors and Grafana (Explore, Loki) for the requests."
+
+      - alert: ApiSlow
+        expr: |
+          quantile_over_time(0.95,
+            {service="api"} |= "request completed" | json | unwrap responseTime [10m]
+          ) by (env) > 500
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "MathScript {{ $labels.env }}: p95 response time over 500 ms for 10 minutes"
+          description: "The load test target is 150 ms for answers (load/README.md). Check CPU and WEB_CONCURRENCY."

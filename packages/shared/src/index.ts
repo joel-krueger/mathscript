@@ -11,3 +11,4 @@ export * from './rng.js';
 export * from './time.js';
 export * from './mastery/index.js';
 export * from './worksheets/index.js';
+export * from './monitoring.js';

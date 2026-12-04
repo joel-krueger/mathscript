@@ -118,7 +118,12 @@ const EXPECTED: Record<string, Row> = {
   'GET /api/students/:studentId/activity': STUDENT_ACCESS,
   'GET /api/classes/:classId/overview': CLASS_MANAGER,
   'GET /api/classes/:classId/dashboard': CLASS_MANAGER,
+  'POST /api/client-errors': PUBLIC,
+  // Throws on purpose: the admin's 500 counts as getting through.
+  'POST /api/admin/debug/error': ADMIN,
 };
+/** Routes whose allowed outcome is a deliberate 500. */
+const DELIBERATE_500 = new Set(['POST /api/admin/debug/error']);
 
 const db = testDb();
 const routes: string[] = [];
@@ -264,6 +269,7 @@ function request(route: string, f: Fixture): { method: string; url: string; payl
     'POST /api/me/delete': { code: '000000' },
     'POST /api/admin/deletions/:requestId/confirm': { code: '000000' },
     'POST /api/me/worksheets/:worksheetId/items/:itemId/answer': { response: '7', timeMs: 900 },
+    'POST /api/client-errors': { message: 'test', path: '/' },
   };
   return {
     method,
@@ -294,7 +300,7 @@ describe('route × role permissions (T12.2)', () => {
         payload: req.payload,
       });
       actual[role] = outcome(res.statusCode);
-      if (res.statusCode >= 500) bodies[role] = res.body;
+      if (res.statusCode >= 500 && !DELIBERATE_500.has(route)) bodies[role] = res.body;
     }
     expect(bodies).toEqual({});
     expect(actual).toEqual(EXPECTED[route]);

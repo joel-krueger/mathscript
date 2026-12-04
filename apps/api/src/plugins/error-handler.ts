@@ -46,14 +46,25 @@ function isObject(value: unknown): value is Record<string, unknown> {
 export const errorHandlerPlugin = fp(
   async (app) => {
     app.setErrorHandler((error: unknown, request, reply) => {
+      // 5xx only: client errors are the client's business. The route pattern, not the URL.
+      const report = (err: unknown) =>
+        app.errorReporter?.capture(err, {
+          source: 'api',
+          requestId: request.id,
+          route: request.routeOptions.url,
+          method: request.method,
+        });
+
       if (error instanceof ZodError) {
         request.log.info({ err: error }, 'request validation failed');
         return send(request, reply, 400, 'VALIDATION_ERROR', 'Invalid request', zodIssues(error));
       }
 
       if (error instanceof AppError) {
-        if (error.statusCode >= 500) request.log.error({ err: error }, error.message);
-        else request.log.info({ err: error }, error.message);
+        if (error.statusCode >= 500) {
+          request.log.error({ err: error }, error.message);
+          report(error);
+        } else request.log.info({ err: error }, error.message);
         return send(request, reply, error.statusCode, error.code, error.message, error.details);
       }
 
@@ -83,6 +94,7 @@ export const errorHandlerPlugin = fp(
       }
 
       request.log.error({ err: error }, 'unhandled error');
+      report(error);
       return send(request, reply, 500, 'INTERNAL_ERROR', 'Something went wrong');
     });
 

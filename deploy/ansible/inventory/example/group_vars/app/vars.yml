@@ -1,0 +1,9 @@
+# Shared by staging and production.
+api_port: 3000
+web_concurrency: 2
+backup_hour: 2
+backup_keep_days: 14
+# rsync target for copying backups off the VM ("" = off). Put the SSH key in vault_offsite_ssh_key.
+offsite_target: ""
+# Weekly restore drill into a scratch database (Sunday 04:30 UTC).
+restore_drill_schedule: "Sun *-*-* 04:30:00"
