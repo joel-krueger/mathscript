@@ -57,7 +57,20 @@ SSH_KEY=~/.ssh/id_ed25519.pub ./create-vm.sh 212 ms-prod 10.0.20.12/24 10.0.20.1
 ```
 
 The script creates each VM from Debian's cloud image with a `deploy` user, your key and a static address. Use your own
-VM ids, addresses and storage. Put the VMs where your reverse proxy can reach them on port 3000.
+VM ids, addresses and storage. The addresses above are placeholders. Give each VM a free address on the bridge's
+network, **with the bridge's prefix length** (`ip -br addr show vmbr0`). If the host is `10.100.0.3/16`, use
+`10.100.20.10/16` with gateway `10.100.0.1`, not `/24`: with `/24` the gateway is outside the VM's network, and the VM
+is unreachable ("no route to host"). The script refuses that case. Put the VMs where your reverse proxy can reach them
+on port 3000.
+
+To fix a VM that was created with the wrong prefix, set the address again and restart the VM (Proxmox rebuilds the
+cloud-init drive at start, and cloud-init applies the new address):
+
+```bash
+qm set 210 --ipconfig0 ip=10.100.20.10/16,gw=10.100.0.1 && qm shutdown 210 && qm start 210
+```
+
+Cloud-init prints the address it set on the serial console during boot (`qm terminal 210`, leave with Ctrl+O).
 
 ## 2. Set up Ansible (on your workstation)
 
