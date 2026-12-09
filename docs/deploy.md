@@ -63,11 +63,12 @@ network, **with the bridge's prefix length** (`ip -br addr show vmbr0`). If the 
 is unreachable ("no route to host"). The script refuses that case. Put the VMs where your reverse proxy can reach them
 on port 3000.
 
-To fix a VM that was created with the wrong prefix, set the address again and restart the VM (Proxmox rebuilds the
-cloud-init drive at start, and cloud-init applies the new address):
+If a VM boots with hostname `localhost`, no address and `ssh.service` failing, cloud-init never found its settings.
+VMs made by an earlier version of the script had the cloud-init drive on `ide2`, which Debian's cloud kernel can't see
+on a q35 machine. To fix one, move the drive, set the address with the bridge's prefix, and start the VM again:
 
 ```bash
-qm set 210 --ipconfig0 ip=10.100.20.10/16,gw=10.100.0.1 && qm shutdown 210 && qm start 210
+qm set 210 --delete ide2 && qm set 210 --scsi1 local-lvm:cloudinit --ipconfig0 ip=10.100.20.10/16,gw=10.100.0.1 && qm stop 210 && qm start 210
 ```
 
 Cloud-init prints the address it set on the serial console during boot (`qm terminal 210`, leave with Ctrl+O).

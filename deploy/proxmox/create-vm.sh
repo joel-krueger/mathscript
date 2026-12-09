@@ -57,7 +57,10 @@ qm create "$VMID" --name "$NAME" --ostype l26 --machine q35 --cpu host \
   --agent enabled=1 --serial0 socket --vga serial0 --onboot 1
 qm set "$VMID" --scsi0 "$STORAGE:0,import-from=$IMAGE,discard=on,iothread=1,ssd=1"
 qm resize "$VMID" scsi0 "${DISK}G"
-qm set "$VMID" --ide2 "$STORAGE:cloudinit" --boot order=scsi0
+# The cloud-init drive goes on the virtio-scsi bus, not ide2: on a q35 machine ide2 is a SATA (AHCI)
+# CD-ROM, and Debian's cloud kernel has no AHCI driver, so cloud-init would never see its settings
+# (no address, no SSH key, no SSH host keys).
+qm set "$VMID" --scsi1 "$STORAGE:cloudinit" --boot order=scsi0
 qm set "$VMID" --ciuser "$CI_USER" --sshkeys "$SSH_KEY" \
   --ipconfig0 "ip=$IP,gw=$GW" --ciupgrade 1
 qm start "$VMID"
