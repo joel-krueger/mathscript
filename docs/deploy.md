@@ -57,7 +57,21 @@ SSH_KEY=~/.ssh/id_ed25519.pub ./create-vm.sh 212 ms-prod 10.0.20.12/24 10.0.20.1
 ```
 
 The script creates each VM from Debian's cloud image with a `deploy` user, your key and a static address. Use your own
-VM ids, addresses and storage. Put the VMs where your reverse proxy can reach them on port 3000.
+VM ids, addresses and storage. The addresses above are placeholders. Give each VM a free address on the bridge's
+network, **with the bridge's prefix length** (`ip -br addr show vmbr0`). If the host is `10.100.0.3/16`, use
+`10.100.20.10/16` with gateway `10.100.0.1`, not `/24`: with `/24` the gateway is outside the VM's network, and the VM
+is unreachable ("no route to host"). The script refuses that case. Put the VMs where your reverse proxy can reach them
+on port 3000.
+
+If a VM boots with hostname `localhost`, no address and `ssh.service` failing, cloud-init never found its settings.
+VMs made by an earlier version of the script had the cloud-init drive on `ide2`, which Debian's cloud kernel can't see
+on a q35 machine. To fix one, move the drive, set the address with the bridge's prefix, and start the VM again:
+
+```bash
+qm set 210 --delete ide2 && qm set 210 --scsi1 local-lvm:cloudinit --ipconfig0 ip=10.100.20.10/16,gw=10.100.0.1 && qm stop 210 && qm start 210
+```
+
+Cloud-init prints the address it set on the serial console during boot (`qm terminal 210`, leave with Ctrl+O).
 
 ## 2. Set up Ansible (on your workstation)
 
@@ -114,8 +128,10 @@ ansible-playbook site.yml --ask-vault-pass
 3. The app VMs: `/opt/mathscript` with `.env.prod` (mode 0600), a GHCR login, the first deploy, the agents and the
    timers. The app port is open only to the reverse proxy and the monitoring VM.
 
-Before the CI images exist, nothing can be deployed. Merge to `main` first, check that the **Images** workflow ran,
-then run `site.yml`.
+Staging deploys `:main`, which exists once the **Images** workflow has run after a merge to `main`. Production deploys
+a release tag, and there is none until you make the first one, so leave production's `deploy_tag` empty for the first
+run: `site.yml` sets production up and says that nothing was deployed. Then make the first release (section 6) and
+deploy it with `deploy.yml`. If a deploy can't pull its tag, `deploy.sh` says so and changes nothing.
 
 Create the first admin on each environment (prints a one-time password):
 

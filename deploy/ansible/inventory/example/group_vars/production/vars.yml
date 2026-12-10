@@ -1,6 +1,8 @@
 ms_env: production
 app_origin: https://mathscript.example
-# Production runs a release. Deploy a new one with:
-#   ansible-playbook deploy.yml -l production -e tag=v1.1.0
-deploy_tag: v1.0.0
+# Production runs a release (a pushed tag vX.Y.Z; the Images workflow builds it). Leave this empty
+# until the first release exists: site.yml then sets production up without deploying. Then:
+#   ansible-playbook deploy.yml -l production -e tag=v1.0.0
+# and set deploy_tag to that tag here, so the inventory says what runs.
+deploy_tag: ""
 auto_update: false

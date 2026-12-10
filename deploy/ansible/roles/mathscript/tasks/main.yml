@@ -119,8 +119,16 @@
 - name: First deploy
   ansible.builtin.command:
     cmd: "{{ mathscript_root }}/bin/deploy.sh {{ deploy_tag }}"
-  when: not mathscript_deployed.stat.exists
+  when: not mathscript_deployed.stat.exists and deploy_tag | length > 0
+  register: mathscript_first_deploy
   changed_when: true
+
+- name: No version to deploy yet
+  ansible.builtin.debug:
+    msg: >-
+      deploy_tag is empty, so nothing was deployed. Tag a release (git tag v1.0.0, push it, wait for
+      the Images workflow), then: ansible-playbook deploy.yml -l {{ inventory_hostname }} -e tag=v1.0.0
+  when: not mathscript_deployed.stat.exists and deploy_tag | length == 0
 
 - name: Settings changed, so restart the deployed version with them
   ansible.builtin.shell:
@@ -128,11 +136,13 @@
   when: mathscript_deployed.stat.exists and mathscript_app_env.changed
   changed_when: true
 
+# postgres-exporter joins the app's network, which exists only once a version is deployed.
 - name: Start the monitoring agents
   ansible.builtin.command:
     cmd: >-
       docker compose -f agents.compose.yml --env-file .env.agents up -d --remove-orphans
       {{ '--force-recreate' if (mathscript_stack_files.changed or mathscript_agents_env.changed) else '' }}
+      {{ '' if (mathscript_deployed.stat.exists or mathscript_first_deploy is not skipped) else 'node-exporter alloy' }}
     chdir: "{{ mathscript_root }}"
   register: mathscript_agents
   changed_when: "'Started' in mathscript_agents.stderr or 'Recreated' in mathscript_agents.stderr"

@@ -24,7 +24,11 @@ export TAG
 # SKIP_PULL=1: use images already on this machine (e.g. built locally to rehearse a deploy).
 if [[ "${SKIP_PULL:-}" != 1 ]]; then
   echo "==> pulling $TAG"
-  compose pull --quiet migrate api jobs
+  if ! compose pull --quiet migrate api jobs; then
+    echo "!! could not pull :$TAG. Is there an image with that tag? Images are built by the Images" >&2
+    echo "   workflow: after CI passes on main (:main, :sha-<short>) and for each pushed tag vX.Y.Z." >&2
+    exit 1
+  fi
 fi
 
 echo "==> migrating and starting"
