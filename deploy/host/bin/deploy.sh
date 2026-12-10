@@ -16,7 +16,15 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 exec 9>"$ROOT/.deploy.lock"
-flock -n 9 || { echo "another deploy is running" >&2; exit 1; }
+if ! flock -n 9; then
+  echo "another deploy is running; the lock is held by:" >&2
+  for fd in /proc/[0-9]*/fd/*; do
+    [[ "$(readlink "$fd" 2>/dev/null)" == "$ROOT/.deploy.lock" ]] || continue
+    pid="${fd#/proc/}"; pid="${pid%%/*}"
+    [[ "$pid" == "$$" ]] || ps -o pid=,etime=,args= -p "$pid" >&2 || true
+  done
+  exit 1
+fi
 
 compose() { docker compose -f docker-compose.prod.yml --env-file .env.prod "$@"; }
 export TAG
