@@ -128,8 +128,10 @@ ansible-playbook site.yml --ask-vault-pass
 3. The app VMs: `/opt/mathscript` with `.env.prod` (mode 0600), a GHCR login, the first deploy, the agents and the
    timers. The app port is open only to the reverse proxy and the monitoring VM.
 
-Before the CI images exist, nothing can be deployed. Merge to `main` first, check that the **Images** workflow ran,
-then run `site.yml`.
+Staging deploys `:main`, which exists once the **Images** workflow has run after a merge to `main`. Production deploys
+a release tag, and there is none until you make the first one, so leave production's `deploy_tag` empty for the first
+run: `site.yml` sets production up and says that nothing was deployed. Then make the first release (section 6) and
+deploy it with `deploy.yml`. If a deploy can't pull its tag, `deploy.sh` says so and changes nothing.
 
 Create the first admin on each environment (prints a one-time password):
 

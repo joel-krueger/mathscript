@@ -23,3 +23,11 @@
     - name: Result
       ansible.builtin.debug:
         msg: "{{ out.stdout_lines | last }}"
+
+    # After a first deploy the app's network exists, so postgres-exporter can start too. A no-op otherwise.
+    - name: Start every monitoring agent
+      ansible.builtin.command:
+        cmd: docker compose -f agents.compose.yml --env-file .env.agents up -d --remove-orphans
+        chdir: "{{ ms_root }}"
+      register: agents
+      changed_when: "'Started' in agents.stderr or 'Created' in agents.stderr"
