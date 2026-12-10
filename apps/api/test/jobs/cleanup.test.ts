@@ -22,7 +22,12 @@ describe('cleanup job (T12.9)', () => {
     await createSession(db, { userId: user.id }, new Date(now.getTime() - DAY));
 
     // Invites and transfer codes: expired-unused (goes), expired-redeemed (stays), live (stays).
-    const base = { studentId: student.id, createdByUserId: user.id };
+    // Created well before the fixed "now", so the rows are valid whatever today's date is.
+    const base = {
+      studentId: student.id,
+      createdByUserId: user.id,
+      createdAt: new Date(now.getTime() - 10 * DAY),
+    };
     await db.parentInvite.createMany({
       data: [
         { ...base, code: 'AAAAAAAA', expiresAt: new Date(now.getTime() - DAY) },
