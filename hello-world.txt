@@ -1,0 +1,4 @@
+Hello, world!
+
+What is the meaning of life?
+42 (according to Douglas Adams' The Hitchhiker's Guide to the Galaxy).
